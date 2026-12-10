@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Added
+- Citable releases. A search answer names the release it came from:
+  `results.release` is a `Release` (`release_id`, `label`, `complete`) and
+  `results.cite()` returns the label to cite, noting a partial answer. Both
+  `SearchResults` and `SearchResult` carry them; they are `None` (and `cite()`
+  raises `ValueError`) against a server that predates releases.
+- `MalvaClient.release(release_id)` resolves a release to its manifest: the
+  index, every petal searched with its content hash and the components (package
+  versions, git commits, annotation model) that built it, and the code that
+  served the search (`GET /releases/{release_id}` on the search service).
+
 ## [0.9.2] - 2026-11-16
 ### Changed
 - `to_anndata()` and `iter_anndata()` now assemble compact streams from

@@ -33,9 +33,12 @@ from malva_client.models import (
     CoverageResult,
     DifferentialExpressionResult,
     MetacellMatchResult,
+    Release,
     SearchResult,
     UMAPCoordinates,
     _normalise_cell_pairs,
+    cite_release,
+    release_from,
 )
 
 # Stable empty-result schema for federated searches. Kept next to the client so
@@ -87,6 +90,7 @@ _ENDPOINT_PATHS = {
         "/samples/api/datasets/{dataset_id}/studies/{study_name}/samples",
     ),
     "search": ("/api/search", "/search"),
+    "release": ("/api/releases/{release_id}", "/releases/{release_id}"),
     "search_job": ("/api/search/{job_id}", "/search/{job_id}"),
     "search_job_status": ("/api/search/{job_id}/status", "/search/{job_id}/status"),
     "search_job_results": (
@@ -314,6 +318,15 @@ class SearchResults:
 
     def __iter__(self):
         return iter(self.genes)
+
+    @property
+    def release(self) -> Optional[Release]:
+        """The release this answer came from (None from a server without releases)."""
+        return release_from(self._data)
+
+    def cite(self) -> str:
+        """The citable release label of this answer."""
+        return cite_release(self.release)
 
 
 def _reconstruct_compact_v2(data: dict) -> dict:
@@ -4333,6 +4346,18 @@ class MalvaClient:
         return self._request("GET", f"/api/genome-browser/filter-options/{job_id}")
 
     # ── Dataset Discovery Methods ──
+
+    def release(self, release_id: str) -> Dict[str, Any]:
+        """Resolve a release id to its manifest.
+
+        The manifest names the index, every petal searched with its content hash
+        and the components (package versions, git commits, annotation model) that
+        built it, and the code that served the search.
+
+        Args:
+            release_id: The ``release_id`` of a search answer's :attr:`release`.
+        """
+        return self._request("GET", self._endpoint("release", release_id=release_id))
 
     def get_datasets(self, provider: Optional[str] = None) -> List[Dict[str, Any]]:
         """
