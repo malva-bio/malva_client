@@ -69,3 +69,26 @@ def test_a_release_resolves_to_its_manifest(monkeypatch):
     responses.get(f"{BASE}/releases/{RELEASE_ID}", json=MANIFEST)
 
     assert _client(monkeypatch).release(RELEASE_ID) == MANIFEST
+
+
+PROVENANCE = {"release": MANIFEST, "petals": []}
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    "release",
+    [
+        RELEASE_ID,
+        Release(release_id=RELEASE_ID, label=LABEL, complete=True),
+        SearchResults({"job_id": "job-1", "release": RELEASE, "results": {}}),
+    ],
+)
+def test_a_releases_provenance_resolves_from_an_id_a_release_or_an_answer(monkeypatch, release):
+    responses.get(f"{BASE}/releases/{RELEASE_ID}/provenance", json=PROVENANCE)
+
+    assert _client(monkeypatch).release_provenance(release) == PROVENANCE
+
+
+def test_an_answer_without_a_release_has_no_provenance(monkeypatch):
+    with pytest.raises(ValueError, match="names no release"):
+        _client(monkeypatch).release_provenance(SearchResults({"job_id": "job-1", "results": {}}))

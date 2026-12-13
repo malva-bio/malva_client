@@ -91,6 +91,10 @@ _ENDPOINT_PATHS = {
     ),
     "search": ("/api/search", "/search"),
     "release": ("/api/releases/{release_id}", "/releases/{release_id}"),
+    "release_provenance": (
+        "/api/releases/{release_id}/provenance",
+        "/releases/{release_id}/provenance",
+    ),
     "search_job": ("/api/search/{job_id}", "/search/{job_id}"),
     "search_job_status": ("/api/search/{job_id}/status", "/search/{job_id}/status"),
     "search_job_results": (
@@ -4358,6 +4362,26 @@ class MalvaClient:
             release_id: The ``release_id`` of a search answer's :attr:`release`.
         """
         return self._request("GET", self._endpoint("release", release_id=release_id))
+
+    def release_provenance(
+        self, release: Union[str, Release, "SearchResults", SearchResult]
+    ) -> Dict[str, Any]:
+        """What a release was built from: its manifest, and for each petal at its
+        released hash its member samples, every step back to the crawl (settings,
+        environment id, input and output hashes) and its verify-rerun checks.
+
+        Args:
+            release: A release id, a :class:`Release`, or a search answer.
+        """
+        if isinstance(release, (SearchResults, SearchResult)):
+            found = release.release
+            if found is None:
+                cite_release(found)
+            release = found
+        release_id = release.release_id if isinstance(release, Release) else release
+        return self._request(
+            "GET", self._endpoint("release_provenance", release_id=release_id)
+        )
 
     def get_datasets(self, provider: Optional[str] = None) -> List[Dict[str, Any]]:
         """

@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- `MalvaClient.release_provenance(release)` answers what a release was built
+  from: for each petal at its released hash, its member samples, every step
+  back to the crawl with its settings, environment id and input and output
+  hashes, and its verify-rerun checks. It takes a release id, a `Release` or a
+  search answer (`GET /releases/{release_id}/provenance` on the search service).
 
 ## [0.10.0] - 2026-12-13
 ### Added
