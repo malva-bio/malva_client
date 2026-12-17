@@ -1,0 +1,19 @@
+name: version-bump
+on:
+  pull_request:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # a PR that changes the package's source must raise its pyproject.toml version (PEP 440)
+  check:
+    runs-on: ${{ fromJSON((github.event.pull_request.head.repo.fork && '["ubuntu-latest"]') || vars.MALVA_RUNNER_LABELS || '["ubuntu-latest"]') }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: python -m pip install packaging
+      - run: python -I scripts/ci_version_bump_guard.py --base ${{ github.event.pull_request.base.sha }}

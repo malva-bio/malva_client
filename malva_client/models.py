@@ -5,6 +5,7 @@ import sqlite3
 import tempfile
 import zipfile
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple, Union
 
@@ -1048,6 +1049,45 @@ class MalvaDataFrame:
         return self._df[field].value_counts().head(limit)
 
 
+@dataclass(frozen=True)
+class Release:
+    """The citable release a search answer came from.
+
+    One id pins the data searched (each petal's content hash) and the code that
+    built and served it. Resolve it with :meth:`MalvaClient.release`.
+    """
+
+    release_id: str
+    label: str
+    complete: bool
+
+    def cite(self) -> str:
+        """The string to cite; a partial answer says so."""
+        if self.complete:
+            return self.label
+        return f"{self.label} (partial: not every petal answered)"
+
+
+def release_from(payload: Any) -> Optional[Release]:
+    """The release named in a search response, or None from a server without releases."""
+    raw = payload.get("release") if isinstance(payload, Mapping) else None
+    if not isinstance(raw, Mapping):
+        return None
+    return Release(
+        release_id=str(raw["release_id"]),
+        label=str(raw["label"]),
+        complete=bool(raw.get("complete", True)),
+    )
+
+
+def cite_release(release: Optional[Release]) -> str:
+    if release is None:
+        raise ValueError(
+            "this search answer names no release; the server predates citable releases"
+        )
+    return release.cite()
+
+
 class SearchResult(MalvaDataFrame):
     """Container for search results that extends MalvaDataFrame for direct analysis.
 
@@ -1113,6 +1153,16 @@ class SearchResult(MalvaDataFrame):
         """Return the expression DataFrame, fetching lazily if needed."""
         self._ensure_loaded()
         return self._df
+
+    @property
+    def release(self) -> Optional[Release]:
+        """The release this answer came from (None from a server without releases)."""
+        self._ensure_loaded()
+        return release_from(self.raw_data)
+
+    def cite(self) -> str:
+        """The citable release label of this answer."""
+        return cite_release(self.release)
 
     def _convert_to_dataframe(self) -> pd.DataFrame:
         """Convert raw search results to DataFrame - keep sample-level aggregates"""

@@ -7,7 +7,7 @@ try:
 
     __version__ = _get_version("malva_client")
 except Exception:
-    __version__ = "0.9.2"
+    __version__ = "0.10.0"
 __author__ = "Malva Team"
 __email__ = "hello@malva.bio"
 

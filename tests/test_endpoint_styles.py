@@ -31,6 +31,8 @@ CANONICAL_TEMPLATES = {
     "dataset_studies": "/api/metadata/datasets/ds-1/studies",
     "study_samples": "/api/metadata/datasets/ds-1/studies/study-a/samples",
     "search": "/api/search",
+    "release": "/api/releases/rel-1",
+    "release_provenance": "/api/releases/rel-1/provenance",
     "search_job": "/api/search/job-1",
     "search_job_status": "/api/search/job-1/status",
     "search_job_results": "/api/search/job-1/results",
@@ -65,6 +67,8 @@ LEGACY_TEMPLATES = {
     "dataset_studies": "/samples/api/datasets/ds-1/studies",
     "study_samples": "/samples/api/datasets/ds-1/studies/study-a/samples",
     "search": "/search",
+    "release": "/releases/rel-1",
+    "release_provenance": "/releases/rel-1/provenance",
     "search_job": "/search/job-1",
     "search_job_status": "/search/job-1/status",
     "search_job_results": "/api/expression-data/job-1/results",
@@ -86,6 +90,7 @@ LEGACY_TEMPLATES = {
 
 TEMPLATE_VALUES = {
     "job_id": "job-1",
+    "release_id": "rel-1",
     "export_id": "export-1",
     "sample_uuid": "sample-1",
     "column": "organ",

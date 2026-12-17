@@ -15,6 +15,8 @@ import msgpack
 import numpy as np
 import pandas as pd
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from malva_client import __version__ as _CLIENT_VERSION
 from malva_client import stream_codec
@@ -33,9 +35,12 @@ from malva_client.models import (
     CoverageResult,
     DifferentialExpressionResult,
     MetacellMatchResult,
+    Release,
     SearchResult,
     UMAPCoordinates,
     _normalise_cell_pairs,
+    cite_release,
+    release_from,
 )
 
 # Stable empty-result schema for federated searches. Kept next to the client so
@@ -87,6 +92,11 @@ _ENDPOINT_PATHS = {
         "/samples/api/datasets/{dataset_id}/studies/{study_name}/samples",
     ),
     "search": ("/api/search", "/search"),
+    "release": ("/api/releases/{release_id}", "/releases/{release_id}"),
+    "release_provenance": (
+        "/api/releases/{release_id}/provenance",
+        "/releases/{release_id}/provenance",
+    ),
     "search_job": ("/api/search/{job_id}", "/search/{job_id}"),
     "search_job_status": ("/api/search/{job_id}/status", "/search/{job_id}/status"),
     "search_job_results": (
@@ -315,6 +325,15 @@ class SearchResults:
     def __iter__(self):
         return iter(self.genes)
 
+    @property
+    def release(self) -> Optional[Release]:
+        """The release this answer came from (None from a server without releases)."""
+        return release_from(self._data)
+
+    def cite(self) -> str:
+        """The citable release label of this answer."""
+        return cite_release(self.release)
+
 
 def _reconstruct_compact_v2(data: dict) -> dict:
     """Reconstruct compact_v2 search result to dense format in-place.
@@ -350,6 +369,30 @@ def _reconstruct_compact_v2(data: dict) -> dict:
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# A 503 from the platform's front proxy ("no available server") means no backend
+# took the request, so repeating it is safe for every method, POST included.
+# Only 503 and connection failures are retried; a read timeout is not, because
+# the server may already have started the work.
+_UNAVAILABLE_RETRIES = 3
+_UNAVAILABLE_BACKOFF = 1.5  # seconds; urllib3 doubles it each attempt
+
+
+def _unavailable_retry() -> Retry:
+    """Retry policy for a platform that is briefly out of backends (HTTP 503)."""
+    return Retry(
+        total=_UNAVAILABLE_RETRIES,
+        connect=_UNAVAILABLE_RETRIES,
+        read=0,
+        status=_UNAVAILABLE_RETRIES,
+        status_forcelist=(503,),
+        allowed_methods=None,  # retry every method, not only idempotent ones
+        backoff_factor=_UNAVAILABLE_BACKOFF,
+        respect_retry_after_header=True,
+        # After the last attempt hand the 503 to the client's own error handling
+        # instead of raising urllib3's RetryError.
+        raise_on_status=False,
+    )
 
 
 def _map_stream_gene_names(
@@ -569,6 +612,9 @@ class MalvaClient:
 
         self.session = requests.Session()
         self.session.verify = verify_ssl
+        adapter = HTTPAdapter(max_retries=_unavailable_retry())
+        self.session.mount("https://", adapter)
+        self.session.mount("http://", adapter)
         self.session.headers.update(
             {
                 "X-Malva-Client-Version": _CLIENT_VERSION,
@@ -4333,6 +4379,36 @@ class MalvaClient:
         return self._request("GET", f"/api/genome-browser/filter-options/{job_id}")
 
     # ── Dataset Discovery Methods ──
+
+    def release(self, release_id: str) -> Dict[str, Any]:
+        """Resolve a release id to its manifest.
+
+        The manifest names the index, every petal searched with its content hash
+        and the components (package versions, git commits, annotation model) that
+        built it, and the code that served the search.
+
+        Args:
+            release_id: The ``release_id`` of a search answer's :attr:`release`.
+        """
+        return self._request("GET", self._endpoint("release", release_id=release_id))
+
+    def release_provenance(
+        self, release: Union[str, Release, "SearchResults", SearchResult]
+    ) -> Dict[str, Any]:
+        """What a release was built from: its manifest, and for each petal at its
+        released hash its member samples, every step back to the crawl (settings,
+        environment id, input and output hashes) and its verify-rerun checks.
+
+        Args:
+            release: A release id, a :class:`Release`, or a search answer.
+        """
+        if isinstance(release, (SearchResults, SearchResult)):
+            found = release.release
+            if found is None:
+                cite_release(found)
+            release = found
+        release_id = release.release_id if isinstance(release, Release) else release
+        return self._request("GET", self._endpoint("release_provenance", release_id=release_id))
 
     def get_datasets(self, provider: Optional[str] = None) -> List[Dict[str, Any]]:
         """
