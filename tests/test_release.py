@@ -1,3 +1,4 @@
+from typing import cast
 from unittest.mock import patch
 
 import pytest
@@ -56,7 +57,7 @@ def test_an_answer_from_a_server_without_releases_cannot_be_cited():
 
 
 def test_a_loaded_search_result_names_its_release_too():
-    result = SearchResult({"release": RELEASE, "results": {}}, client=None)
+    result = SearchResult({"release": RELEASE, "results": {}}, client=cast(MalvaClient, None))
 
     assert (result.release, result.cite()) == (
         Release(release_id=RELEASE_ID, label=LABEL, complete=True),

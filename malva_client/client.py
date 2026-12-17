@@ -15,6 +15,8 @@ import msgpack
 import numpy as np
 import pandas as pd
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from malva_client import __version__ as _CLIENT_VERSION
 from malva_client import stream_codec
@@ -368,6 +370,30 @@ def _reconstruct_compact_v2(data: dict) -> dict:
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# A 503 from the platform's front proxy ("no available server") means no backend
+# took the request, so repeating it is safe for every method, POST included.
+# Only 503 and connection failures are retried; a read timeout is not, because
+# the server may already have started the work.
+_UNAVAILABLE_RETRIES = 3
+_UNAVAILABLE_BACKOFF = 1.5  # seconds; urllib3 doubles it each attempt
+
+
+def _unavailable_retry() -> Retry:
+    """Retry policy for a platform that is briefly out of backends (HTTP 503)."""
+    return Retry(
+        total=_UNAVAILABLE_RETRIES,
+        connect=_UNAVAILABLE_RETRIES,
+        read=0,
+        status=_UNAVAILABLE_RETRIES,
+        status_forcelist=(503,),
+        allowed_methods=None,  # retry every method, not only idempotent ones
+        backoff_factor=_UNAVAILABLE_BACKOFF,
+        respect_retry_after_header=True,
+        # After the last attempt hand the 503 to the client's own error handling
+        # instead of raising urllib3's RetryError.
+        raise_on_status=False,
+    )
+
 
 def _map_stream_gene_names(
     positions: List[int], features: List[str], requested_genes: List[str]
@@ -586,6 +612,9 @@ class MalvaClient:
 
         self.session = requests.Session()
         self.session.verify = verify_ssl
+        adapter = HTTPAdapter(max_retries=_unavailable_retry())
+        self.session.mount("https://", adapter)
+        self.session.mount("http://", adapter)
         self.session.headers.update(
             {
                 "X-Malva-Client-Version": _CLIENT_VERSION,
@@ -4379,9 +4408,7 @@ class MalvaClient:
                 cite_release(found)
             release = found
         release_id = release.release_id if isinstance(release, Release) else release
-        return self._request(
-            "GET", self._endpoint("release_provenance", release_id=release_id)
-        )
+        return self._request("GET", self._endpoint("release_provenance", release_id=release_id))
 
     def get_datasets(self, provider: Optional[str] = None) -> List[Dict[str, Any]]:
         """
