@@ -5,19 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.10.0] - 2026-12-24
 ### Added
-- Opt-in Leiden grouping: `search()`, `search_genes()` and `search_federated()`
-  accept `group_by="leiden"` (default `None`, which omits the field and keeps
-  the legacy request unchanged). `SearchResult.grouping` reports which
-  dimension the server actually returned (`grouping["applied"]` is the
-  authoritative value, including the `cell_type` fallback and its
-  `fallback_reason`), and `SearchResult.cluster_annotations` exposes the
-  per-(sample, cluster) annotation table. Cluster-keyed frames gain a
-  `cluster_id` column whose `cell_type` is resolved from those annotations.
-  Federated searches expose the aggregate block in `df.attrs["grouping"]` and
-  the per-provider maps in `df.attrs["cluster_annotations"]`. `retrieve_cells`
-  is unchanged.
+- Leiden grouping support in search results: `SearchResult.grouping` reports
+  the requested and applied aggregation axis, available axes, annotation
+  version/method, and a fallback reason when the server could not provide
+  Leiden. `SearchResult.cluster_annotations` exposes the
+  per-`(sample_id, cluster_id)` annotation table (`sample_id`, `cluster_id`,
+  `cell_type`, `cl_id`, `annotation_method`, `annotation_version`, `n_cells`),
+  accepting both the nested map and the metadata service's list shape.
+  Cluster-keyed frames gain a `cluster_id` column whose `cell_type` is resolved
+  from those annotations.
+- Federated searches expose the aggregate grouping block in
+  `df.attrs["grouping"]` and the per-provider annotation maps in
+  `df.attrs["cluster_annotations"]`. A mixed federation reports
+  `fallback_reason="mixed_federation"` and the cell-type view.
+### Changed
+- `search()`, `search_genes()`, `search_sequences()`, `search_federated()` and
+  `submit_search()` now request Leiden grouping by default
+  (`group_by="leiden"`). Rows are keyed by `(sample_id, cluster_id)` when the
+  server applies the axis, and `SearchResult.to_anndata()` then uses
+  `sample_id:cluster_id` observations with `cluster_id` in `obs` and the
+  grouping metadata in `uns["malva"]`. Legacy cell-type results keep the
+  historical `sample_id:cell_type` layout.
+- Compatibility: old clients that omit `group_by` still receive the server's
+  legacy cell-type default. New callers can pass `group_by="cell_type"` to ask
+  explicitly for the legacy view, or `group_by=None` to omit the field and send
+  the byte-identical legacy payload. Invalid `group_by` values raise
+  `ValueError` before submission. The CLI `search` command accepts
+  `--group-by leiden|cell_type|omit`.
+- Fallback handling: when the server has no Leiden axis, or an older deployment
+  ignores `group_by`, the result is reported as `requested="leiden"`,
+  `applied="cell_type"` with `fallback_reason="axis_unavailable"`. A server that
+  rejects `group_by` as an unknown field is retried once without it and that
+  capability is remembered per client. `retrieve_cells` is unchanged.
 
 ## [0.9.2] - 2026-11-16
 ### Changed

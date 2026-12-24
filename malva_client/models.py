@@ -301,28 +301,31 @@ def _expr_data_from_columnar(expr_col: dict) -> dict:
     si = expr_col.get("si", [])
     n = len(si)
     if n == 0:
-        return {
+        out = {
             "data": [],
             "samples": expr_col.get("samples", []),
             "cell_types": expr_col.get("cell_types", []),
-            "clusters": expr_col.get("clusters", []),
             "columns": expr_col.get("columns", []),
             "celltype_sample_counts": expr_col.get("celltype_sample_counts", {}),
         }
-    ci = expr_col.get("ci", [])
-    v0 = expr_col.get("v0", [])
-    v1 = expr_col.get("v1", [])
-    v2 = expr_col.get("v2", [])
-    v3 = expr_col.get("v3", [])
-    v4 = expr_col.get("v4", [])
-    return {
-        "data": [[si[j], ci[j], v0[j], v1[j], v2[j], v3[j], v4[j]] for j in range(n)],
-        "samples": expr_col.get("samples", []),
-        "cell_types": expr_col.get("cell_types", []),
-        "clusters": expr_col.get("clusters", []),
-        "columns": expr_col.get("columns", []),
-        "celltype_sample_counts": expr_col.get("celltype_sample_counts", {}),
-    }
+    else:
+        ci = expr_col.get("ci", [])
+        v0 = expr_col.get("v0", [])
+        v1 = expr_col.get("v1", [])
+        v2 = expr_col.get("v2", [])
+        v3 = expr_col.get("v3", [])
+        v4 = expr_col.get("v4", [])
+        out = {
+            "data": [[si[j], ci[j], v0[j], v1[j], v2[j], v3[j], v4[j]] for j in range(n)],
+            "samples": expr_col.get("samples", []),
+            "cell_types": expr_col.get("cell_types", []),
+            "columns": expr_col.get("columns", []),
+            "celltype_sample_counts": expr_col.get("celltype_sample_counts", {}),
+        }
+    for key in ("clusters", "group_axis"):
+        if key in expr_col:
+            out[key] = expr_col[key]
+    return out
 
 
 class MalvaDataFrame:
@@ -1138,11 +1141,19 @@ class SearchResult(MalvaDataFrame):
     ``/api/expression-data/<job_id>/results``) from the server.
     """
 
-    def __init__(self, raw_data: Dict[str, Any], client: "MalvaClient"):
+    def __init__(
+        self,
+        raw_data: Dict[str, Any],
+        client: "MalvaClient",
+        requested_group_by: Optional[str] = None,
+    ):
         self.raw_data = raw_data
         self.client = client
         self._enriched = False
         self._job_id = raw_data.get("job_id") if isinstance(raw_data, dict) else None
+        # Remember what the client asked for so a legacy response without a
+        # ``grouping`` block still reports ``requested`` accurately.
+        self._requested_group_by = requested_group_by
 
         # Try to build DataFrame immediately; mark for lazy fetch if no data yet.
         expr_df = self._convert_to_dataframe()
@@ -1233,11 +1244,20 @@ class SearchResult(MalvaDataFrame):
                             return default
                         return row[idx]
 
+                    group_col = (
+                        "cell_type_idx"
+                        if "cell_type_idx" in col_idx
+                        else "cluster_idx"
+                        if "cluster_idx" in col_idx
+                        else "cell_type_idx"
+                    )
+                    group_col_idx = col_idx.get(group_col, 1)
+
                     sample_rows = []
                     for row in data:
                         if len(row) >= 5:
                             sample_idx = int(_value(row, "sample_idx", 0, 0))
-                            cell_type_idx = int(_value(row, "cell_type_idx", 1, 0))
+                            cell_type_idx = int(_value(row, group_col, group_col_idx, 0))
                             norm_expr = float(_value(row, "norm_expr", 2, 0.0))
                             kpt_expr = float(_value(row, "kpt_expr", 3, norm_expr))
                             cell_count = int(_value(row, "cell_count", 4, 0))
@@ -1250,11 +1270,6 @@ class SearchResult(MalvaDataFrame):
                                 if sample_idx < len(samples)
                                 else f"sample_{sample_idx}"
                             )
-                            cell_type = (
-                                cell_types[cell_type_idx]
-                                if cell_type_idx < len(cell_types)
-                                else f"celltype_{cell_type_idx}"
-                            )
                             cluster_id = None
                             if clusters:
                                 cluster_id = (
@@ -1262,6 +1277,13 @@ class SearchResult(MalvaDataFrame):
                                     if cell_type_idx < len(clusters)
                                     else f"cluster_{cell_type_idx}"
                                 )
+                            if cell_type_idx < len(cell_types):
+                                cell_type = cell_types[cell_type_idx]
+                            elif cluster_id is not None:
+                                cell_type = str(cluster_id)
+                            else:
+                                cell_type = f"celltype_{cell_type_idx}"
+                            if cluster_id is not None:
                                 annotation = annotation_lookup.get(
                                     (str(sample_id), str(cluster_id))
                                 )
@@ -1324,26 +1346,33 @@ class SearchResult(MalvaDataFrame):
                     lambda x: samples[x] if x < len(samples) else x
                 )
             clusters = expression_data.get("clusters", [])
-            if "cell_type_idx" in df.columns:
-                df["cell_type"] = df["cell_type_idx"].map(
-                    lambda x: cell_types[x] if x < len(cell_types) else "Unknown"
-                )
+            group_idx_col = (
+                "cell_type_idx"
+                if "cell_type_idx" in df.columns
+                else "cluster_idx"
+                if "cluster_idx" in df.columns
+                else None
+            )
+            if group_idx_col is not None:
                 if clusters:
-                    df["cluster_id"] = df["cell_type_idx"].map(
-                        lambda x: clusters[x] if x < len(clusters) else str(x)
+                    df["cluster_id"] = df[group_idx_col].map(
+                        lambda x: clusters[int(x)] if int(x) < len(clusters) else str(x)
                     )
-                    if annotation_lookup and "sample_id" in df.columns:
-                        resolved = []
-                        for _, row in df.iterrows():
-                            annotation = annotation_lookup.get(
-                                (str(row["sample_id"]), str(row["cluster_id"]))
-                            )
-                            resolved.append(
-                                annotation.get("cell_type")
-                                if annotation and annotation.get("cell_type")
-                                else row["cell_type"]
-                            )
-                        df["cell_type"] = resolved
+                df["cell_type"] = df[group_idx_col].map(
+                    lambda x: cell_types[int(x)] if int(x) < len(cell_types) else "Unknown"
+                )
+                if clusters and annotation_lookup and "sample_id" in df.columns:
+                    resolved = []
+                    for _, row in df.iterrows():
+                        annotation = annotation_lookup.get(
+                            (str(row["sample_id"]), str(row["cluster_id"]))
+                        )
+                        resolved.append(
+                            annotation.get("cell_type")
+                            if annotation and annotation.get("cell_type")
+                            else row["cell_type"]
+                        )
+                    df["cell_type"] = resolved
 
             df["gene_sequence"] = gene_seq
             all_data.append(df)
@@ -1399,21 +1428,36 @@ class SearchResult(MalvaDataFrame):
         ``grouping["applied"]`` is the authoritative answer: ``"cell_type"``
         (the legacy view, also returned by a server that could not provide the
         axis) or ``"leiden"`` (cluster-keyed rows plus ``cluster_annotations``).
-        A legacy response without a ``grouping`` block is reported as
-        ``{"requested": "cell_type", "applied": "cell_type", ...}`` so callers
-        can always branch on ``applied``.
+        A server without the axis, including an older deployment that ignores
+        ``group_by``, produces a legacy response without a ``grouping`` block;
+        it is reported as the requested axis falling back to ``"cell_type"``
+        with ``fallback_reason="axis_unavailable"`` so callers can always branch
+        on ``applied``.
         """
         self._ensure_loaded()
         raw = self.raw_data.get("grouping") if isinstance(self.raw_data, dict) else None
         if not isinstance(raw, dict):
-            return dict(_LEGACY_GROUPING)
+            requested = (
+                "leiden" if getattr(self, "_requested_group_by", None) == "leiden" else "cell_type"
+            )
+            grouping = dict(_LEGACY_GROUPING)
+            grouping["requested"] = requested
+            grouping["fallback_reason"] = "axis_unavailable" if requested == "leiden" else None
+            return grouping
         applied = "leiden" if str(raw.get("applied")) == "leiden" else "cell_type"
         axes = raw.get("axes")
         annotation = raw.get("annotation")
+        requested_raw = raw.get("requested")
+        if requested_raw is None:
+            requested_raw = getattr(self, "_requested_group_by", None) or "cell_type"
         return {
-            "requested": "leiden" if str(raw.get("requested")) == "leiden" else "cell_type",
+            "requested": "leiden" if str(requested_raw) == "leiden" else "cell_type",
             "applied": applied,
-            "axes": [str(axis) for axis in axes] if isinstance(axes, list) else ["cell_type"],
+            "axes": (
+                [str(axis) for axis in axes]
+                if isinstance(axes, list)
+                else (["cell_type", "leiden"] if applied == "leiden" else ["cell_type"])
+            ),
             "annotation": annotation if isinstance(annotation, dict) else None,
             "fallback_reason": raw.get("fallback_reason"),
         }
@@ -1539,12 +1583,16 @@ class SearchResult(MalvaDataFrame):
         return self.enrich()
 
     def to_anndata(self) -> ad.AnnData:
-        """Materialise the aggregated search result as a sample × cell-type AnnData.
+        """Materialise the aggregated search result as an observations × genes AnnData.
 
-        Observations are unique ``sample_id`` × ``cell_type`` pairs, variables
-        are genes (``gene_sequence``), and ``X`` is a sparse float32 matrix of
-        relative normalized expression (``rel``). Sample metadata is included in
-        ``obs`` when available and provenance is stored in ``uns['malva']``.
+        When the result carries Leiden grouping (a ``cluster_id`` column),
+        observations are unique ``sample_id`` × ``cluster_id`` pairs and
+        ``obs`` includes ``cluster_id`` alongside ``cell_type``. Legacy results
+        without clusters keep the historical ``sample_id`` × ``cell_type``
+        layout. Variables are genes (``gene_sequence``), ``X`` is a sparse
+        float32 matrix of relative normalized expression (``rel``), sample
+        metadata is included in ``obs`` when available, and provenance is
+        stored in ``uns['malva']``.
         """
         self._ensure_loaded()
         if self._df.empty:
@@ -1563,7 +1611,18 @@ class SearchResult(MalvaDataFrame):
             frame["_value"] = 1.0
             value_column = "_value"
 
-        frame["_obs_key"] = frame["sample_id"].astype(str) + ":" + frame["cell_type"].astype(str)
+        use_clusters = "cluster_id" in frame.columns and frame["cluster_id"].notna().any()
+        if use_clusters:
+            frame["_cluster_key"] = frame["cluster_id"].astype(str)
+            frame["_obs_key"] = frame["sample_id"].astype(str) + ":" + frame["_cluster_key"]
+            obs_axis = "sample_id:cluster_id"
+            layout = "sample_x_cluster_by_gene"
+        else:
+            frame["_obs_key"] = (
+                frame["sample_id"].astype(str) + ":" + frame["cell_type"].astype(str)
+            )
+            obs_axis = "sample_id:cell_type"
+            layout = "sample_x_cell_type_by_gene"
         frame["_gene_key"] = frame["gene_sequence"].astype(str)
 
         obs_keys = sorted(pd.unique(frame["_obs_key"]).tolist())
@@ -1584,11 +1643,14 @@ class SearchResult(MalvaDataFrame):
 
         # One representative row per observation for metadata columns.
         representative = frame.drop_duplicates("_obs_key").set_index("_obs_key")
+        obs_data = {
+            "sample_id": representative.loc[obs_keys, "sample_id"].to_numpy(),
+            "cell_type": representative.loc[obs_keys, "cell_type"].to_numpy(),
+        }
+        if use_clusters:
+            obs_data["cluster_id"] = representative.loc[obs_keys, "cluster_id"].to_numpy()
         obs = pd.DataFrame(
-            {
-                "sample_id": representative.loc[obs_keys, "sample_id"].to_numpy(),
-                "cell_type": representative.loc[obs_keys, "cell_type"].to_numpy(),
-            },
+            obs_data,
             index=pd.Index(_make_unique_names(obs_keys), name="obs_names"),
         )
         metadata = self._sample_metadata
@@ -1611,17 +1673,18 @@ class SearchResult(MalvaDataFrame):
         var = pd.DataFrame(index=pd.Index(var_keys, name="gene_sequence"))
 
         result = ad.AnnData(X=matrix, obs=obs, var=var)
-        result.uns["malva"] = _json_safe(
-            {
-                "source": "search",
-                "job_id": self.job_id,
-                "status": self.status,
-                "layout": "sample_x_cell_type_by_gene",
-                "value": value_column,
-                "obs_axis": "sample_id:cell_type",
-                "var_axis": "gene_sequence",
-            }
-        )
+        uns = {
+            "source": "search",
+            "job_id": self.job_id,
+            "status": self.status,
+            "layout": layout,
+            "value": value_column,
+            "obs_axis": obs_axis,
+            "var_axis": "gene_sequence",
+        }
+        if use_clusters:
+            uns["grouping"] = self.grouping
+        result.uns["malva"] = _json_safe(uns)
         return result
 
     def write_h5ad(self, path: Union[str, Path]):

@@ -45,11 +45,20 @@ client = MalvaClient()
 # Search for a gene and inspect aggregate expression rows
 results = client.search("CD3D")
 print(results.df.head())
+print(results.grouping["applied"])  # "leiden" by default, or "cell_type" fallback
 
 # Search a DNA sequence of at least 24 nt
 sequence_results = client.search_sequences("ATCGATCGATCGATCGATCGATCG")
 print(sequence_results.df.head())
 ```
+
+Search helpers request Leiden cluster grouping by default (`group_by="leiden"`).
+Each row carries `cluster_id` with `cell_type` resolved from cluster
+annotations, and `results.cluster_annotations` exposes the annotation table.
+Older servers and datasets without a Leiden axis fall back to the cell-type
+view; always inspect `results.grouping["applied"]`. Pass
+`group_by="cell_type"` to request the legacy view explicitly, or
+`group_by=None` to omit the field for a byte-identical legacy payload.
 
 ### Per-cell matrices
 

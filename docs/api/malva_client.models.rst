@@ -11,6 +11,8 @@ SearchResult
    .. automethod:: __init__
    .. autoproperty:: job_id
    .. autoproperty:: status
+   .. autoproperty:: grouping
+   .. autoproperty:: cluster_annotations
    .. autoproperty:: results
    .. autoproperty:: total_cells
    .. automethod:: enrich
