@@ -340,12 +340,18 @@ or with <code class="docutils literal notranslate"><span class="pre">MALVA_PROVI
 <span class="n">df</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">df</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">columns</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">grouping</span><span class="p">[</span><span class="s2">"applied"</span><span class="p">])</span>   <span class="c1"># "leiden" or "cell_type"</span>
 </pre></div>
 </div>
-<p>The default search result is aggregated by sample and cell type. Common columns
-include <code class="docutils literal notranslate"><span class="pre">sample_id</span></code>, <code class="docutils literal notranslate"><span class="pre">cell_type</span></code>, <code class="docutils literal notranslate"><span class="pre">gene_sequence</span></code>, <code class="docutils literal notranslate"><span class="pre">rel</span></code>, <code class="docutils literal notranslate"><span class="pre">exp</span></code>,
-<code class="docutils literal notranslate"><span class="pre">pct</span></code>, <code class="docutils literal notranslate"><span class="pre">raw_kmers</span></code>, and <code class="docutils literal notranslate"><span class="pre">cell_count</span></code>. These expression columns match
-the Expression Explorer display modes.</p>
+<p>By default the client asks for Leiden grouping (<code class="docutils literal notranslate"><span class="pre">group_by=&quot;leiden&quot;</span></code>). Rows
+are keyed by sample and cluster with a <code class="docutils literal notranslate"><span class="pre">cluster_id</span></code> column, and <code class="docutils literal notranslate"><span class="pre">cell_type</span></code>
+is resolved from the cluster annotations. Common columns include <code class="docutils literal notranslate"><span class="pre">sample_id</span></code>,
+<code class="docutils literal notranslate"><span class="pre">cluster_id</span></code>, <code class="docutils literal notranslate"><span class="pre">cell_type</span></code>, <code class="docutils literal notranslate"><span class="pre">gene_sequence</span></code>, <code class="docutils literal notranslate"><span class="pre">rel</span></code>, <code class="docutils literal notranslate"><span class="pre">exp</span></code>, <code class="docutils literal notranslate"><span class="pre">pct</span></code>,
+<code class="docutils literal notranslate"><span class="pre">raw_kmers</span></code>, and <code class="docutils literal notranslate"><span class="pre">cell_count</span></code>. These expression columns match the
+Expression Explorer display modes. If the server cannot apply the Leiden axis
+(for example an older deployment or a dataset without clusters), the result
+falls back to the sample × cell-type rows and <code class="docutils literal notranslate"><span class="pre">result.grouping[&quot;applied&quot;]</span></code>
+reports <code class="docutils literal notranslate"><span class="pre">&quot;cell_type&quot;</span></code>.</p>
 </section>
 <section id="federated-search">
 <h3>Federated search<a class="headerlink" href="#federated-search" title="Link to this heading">¶</a></h3>
@@ -365,6 +371,45 @@ job is submitted.</p>
 and <code class="docutils literal notranslate"><span class="pre">shard_errors</span></code>. Failed shards emit a warning and are listed in
 <code class="docutils literal notranslate"><span class="pre">attrs[&quot;errors&quot;]</span></code> instead of being silently dropped. Pass <code class="docutils literal notranslate"><span class="pre">strict=True</span></code> to
 raise <code class="docutils literal notranslate"><span class="pre">MalvaAPIError</span></code> when any shard fails.</p>
+</section>
+<section id="leiden-grouping">
+<h3>Leiden grouping<a class="headerlink" href="#leiden-grouping" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">search</span></code>, <code class="docutils literal notranslate"><span class="pre">search_genes</span></code>, <code class="docutils literal notranslate"><span class="pre">search_sequences</span></code>, <code class="docutils literal notranslate"><span class="pre">search_federated</span></code> and
+<code class="docutils literal notranslate"><span class="pre">submit_search</span></code> accept <code class="docutils literal notranslate"><span class="pre">group_by</span></code> and default to <code class="docutils literal notranslate"><span class="pre">&quot;leiden&quot;</span></code>: rows are
+keyed by <code class="docutils literal notranslate"><span class="pre">(sample_id,</span> <span class="pre">cluster_id)</span></code> plus the per-cluster annotations.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">"FOXP3"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">grouping</span><span class="p">[</span><span class="s2">"applied"</span><span class="p">])</span>          <span class="c1"># "leiden" or "cell_type"</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">cluster_annotations</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>   <span class="c1"># sample/cluster -&gt; cell type</span>
+</pre></div>
+</div>
+<p>The default is safe on older deployments and on data without a Leiden axis.
+The server answers with the legacy cell-type view and <code class="docutils literal notranslate"><span class="pre">result.grouping</span></code>
+reports the fallback:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">grouping</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">grouping</span>
+<span class="k">if</span> <span class="n">grouping</span><span class="p">[</span><span class="s2">"applied"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"leiden"</span><span class="p">:</span>
+    <span class="n">frame</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">df</span>            <span class="c1"># cluster-keyed rows, with cluster_id</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">cluster_annotations</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="n">frame</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">df</span>            <span class="c1"># the usual cell-type view</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">grouping</span><span class="p">[</span><span class="s2">"fallback_reason"</span><span class="p">])</span>   <span class="c1"># e.g. "axis_unavailable"</span>
+</pre></div>
+</div>
+<p>Always branch on <code class="docutils literal notranslate"><span class="pre">grouping[&quot;applied&quot;]</span></code>: it is the authoritative statement of
+which dimension the frame actually carries. <code class="docutils literal notranslate"><span class="pre">grouping[&quot;requested&quot;]</span></code> is the
+dimension the client asked for, <code class="docutils literal notranslate"><span class="pre">grouping[&quot;annotation&quot;]</span></code> reports the
+annotation version/method when Leiden was applied, and <code class="docutils literal notranslate"><span class="pre">grouping[&quot;axes&quot;]</span></code>
+lists the axes the response supports. A request can still opt into the legacy
+payload explicitly: <code class="docutils literal notranslate"><span class="pre">group_by=&quot;cell_type&quot;</span></code> sends <code class="docutils literal notranslate"><span class="pre">&quot;cell_type&quot;</span></code>, while
+<code class="docutils literal notranslate"><span class="pre">group_by=None</span></code> omits the field entirely, exactly like a pre-0.10 client.
+Invalid values raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> before submission. Old clients that omit
+<code class="docutils literal notranslate"><span class="pre">group_by</span></code> continue to receive the server’s legacy cell-type default.</p>
+<p>Servers that predate the axis either ignore <code class="docutils literal notranslate"><span class="pre">group_by</span></code> (reported as
+<code class="docutils literal notranslate"><span class="pre">fallback_reason=&quot;axis_unavailable&quot;</span></code>) or reject it as an unknown field; the
+client retries once without the field and remembers that outcome per client.
+For federated searches the aggregate block is in <code class="docutils literal notranslate"><span class="pre">df.attrs[&quot;grouping&quot;]</span></code> and
+the per-provider annotation maps are in <code class="docutils literal notranslate"><span class="pre">df.attrs[&quot;cluster_annotations&quot;]</span></code>.
+A federation where only some providers applied Leiden reports
+<code class="docutils literal notranslate"><span class="pre">fallback_reason=&quot;mixed_federation&quot;</span></code>. <code class="docutils literal notranslate"><span class="pre">retrieve_cells</span></code> is unchanged.</p>
 </section>
 <section id="study-discovery">
 <h3>Study discovery<a class="headerlink" href="#study-discovery" title="Link to this heading">¶</a></h3>
@@ -432,11 +477,12 @@ requested from Malva:</p>
 </section>
 <section id="convert-search-results-to-anndata">
 <h2>Convert search results to AnnData<a class="headerlink" href="#convert-search-results-to-anndata" title="Link to this heading">¶</a></h2>
-<p>Use <code class="docutils literal notranslate"><span class="pre">to_anndata()</span></code> to get a standard in-memory AnnData object. The layout is
-fixed and easy to remember: observations are unique <code class="docutils literal notranslate"><span class="pre">sample_id</span></code> ×
-<code class="docutils literal notranslate"><span class="pre">cell_type</span></code> pairs, variables are genes, and <code class="docutils literal notranslate"><span class="pre">X</span></code> is a sparse float32 matrix
-of relative expression. Sample and cell-type metadata are in <code class="docutils literal notranslate"><span class="pre">obs</span></code> and
-provenance is in <code class="docutils literal notranslate"><span class="pre">uns[&quot;malva&quot;]</span></code>:</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">to_anndata()</span></code> to get a standard in-memory AnnData object. When Leiden
+grouping was applied, observations are unique <code class="docutils literal notranslate"><span class="pre">sample_id</span></code> × <code class="docutils literal notranslate"><span class="pre">cluster_id</span></code>
+pairs with <code class="docutils literal notranslate"><span class="pre">cluster_id</span></code> and <code class="docutils literal notranslate"><span class="pre">cell_type</span></code> in <code class="docutils literal notranslate"><span class="pre">obs</span></code>; legacy cell-type
+results keep unique <code class="docutils literal notranslate"><span class="pre">sample_id</span></code> × <code class="docutils literal notranslate"><span class="pre">cell_type</span></code> observations. Variables are
+genes and <code class="docutils literal notranslate"><span class="pre">X</span></code> is a sparse float32 matrix of relative expression. Sample
+metadata is in <code class="docutils literal notranslate"><span class="pre">obs</span></code> and provenance is in <code class="docutils literal notranslate"><span class="pre">uns[&quot;malva&quot;]</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">adata</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">"SPP1, CD3D"</span><span class="p">)</span><span class="o">.</span><span class="n">enrich</span><span class="p">()</span><span class="o">.</span><span class="n">to_anndata</span><span class="p">()</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">adata</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">adata</span><span class="o">.</span><span class="n">obs</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
@@ -446,19 +492,20 @@ provenance is in <code class="docutils literal notranslate"><span class="pre">un
 </section>
 <section id="expression-columns">
 <h2>Expression Columns<a class="headerlink" href="#expression-columns" title="Link to this heading">¶</a></h2>
-<p>Aggregate search results use one row per <code class="docutils literal notranslate"><span class="pre">sample_id</span></code> × <code class="docutils literal notranslate"><span class="pre">cell_type</span></code> × query.
-The main expression columns are:</p>
+<p>Aggregate search results use one row per <code class="docutils literal notranslate"><span class="pre">sample_id</span></code> × grouping × query:
+<code class="docutils literal notranslate"><span class="pre">cluster_id</span></code> when Leiden grouping was applied, or <code class="docutils literal notranslate"><span class="pre">cell_type</span></code> for the
+legacy fallback view. The main expression columns are:</p>
 <dl class="simple">
 <dt><code class="docutils literal notranslate"><span class="pre">rel</span></code></dt><dd><p>Relative normalized expression used by the default Explorer view.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">exp</span></code></dt><dd><p>Raw aggregate expression value from the search result payload.</p>
 </dd>
-<dt><code class="docutils literal notranslate"><span class="pre">pct</span></code></dt><dd><p>Percent of cells positive for the query in that sample × cell-type group.
+<dt><code class="docutils literal notranslate"><span class="pre">pct</span></code></dt><dd><p>Percent of cells positive for the query in that sample × group.
 Divide by 100 to obtain fraction expressing.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">raw_kmers</span></code></dt><dd><p>Mean raw k-mer hit count per expressing cell, without normalization.</p>
 </dd>
-<dt><code class="docutils literal notranslate"><span class="pre">cell_count</span></code></dt><dd><p>Number of positive cells in that sample × cell-type group.</p>
+<dt><code class="docutils literal notranslate"><span class="pre">cell_count</span></code></dt><dd><p>Number of positive cells in that sample × group.</p>
 </dd>
 </dl>
 <p>Per-cell retrieval is different: <code class="docutils literal notranslate"><span class="pre">retrieve_cells()</span></code> returns positive cells,
@@ -808,6 +855,9 @@ malva_client<span class="w"> </span>search<span class="w"> </span><span class="s
 malva_client<span class="w"> </span>quota
 </pre></div>
 </div>
+<p>CLI searches also request Leiden grouping by default. Pass
+<code class="docutils literal notranslate"><span class="pre">--group-by</span> <span class="pre">cell_type</span></code> for the explicit legacy view or <code class="docutils literal notranslate"><span class="pre">--group-by</span> <span class="pre">omit</span></code> to
+send no <code class="docutils literal notranslate"><span class="pre">group_by</span></code> field at all.</p>
 </section>
 <section id="next-steps">
 <h2>Next Steps<a class="headerlink" href="#next-steps" title="Link to this heading">¶</a></h2>
@@ -880,6 +930,7 @@ API reference for those workflows.</p>
 <li><a class="reference internal" href="#run-searches">Run Searches</a><ul>
 <li><a class="reference internal" href="#gene-search">Gene search</a></li>
 <li><a class="reference internal" href="#federated-search">Federated search</a></li>
+<li><a class="reference internal" href="#leiden-grouping">Leiden grouping</a></li>
 <li><a class="reference internal" href="#study-discovery">Study discovery</a></li>
 <li><a class="reference internal" href="#sequence-search">Sequence search</a></li>
 <li><a class="reference internal" href="#batch-search">Batch search</a></li>
@@ -914,7 +965,7 @@ API reference for those workflows.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=21db0d57"></script>
+</div><script src="_static/documentation_options.js?v=7e54ce6f"></script>
     <script src="_static/doctools.js?v=9a2dae69"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

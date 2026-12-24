@@ -278,7 +278,7 @@
 <h2>SearchResult<a class="headerlink" href="#searchresult" title="Link to this heading">¶</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="malva_client.models.SearchResult">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">malva_client.models.</span></span><span class="sig-name descname"><span class="pre">SearchResult</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">raw_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">client</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/malva_client/models.html#SearchResult"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#malva_client.models.SearchResult" title="Link to this definition">¶</a></dt>
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">malva_client.models.</span></span><span class="sig-name descname"><span class="pre">SearchResult</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">raw_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">client</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">requested_group_by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/malva_client/models.html#SearchResult"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#malva_client.models.SearchResult" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#malva_client.models.MalvaDataFrame" title="malva_client.models.MalvaDataFrame"><code class="xref py py-class docutils literal notranslate"><span class="pre">MalvaDataFrame</span></code></a></p>
 <p>Container for search results that extends MalvaDataFrame for direct analysis.</p>
 <p>Data loading is lazy: if raw_data contains no ‘results’ (e.g. it is the
@@ -288,7 +288,7 @@ populated on first access to .df by fetching the job results endpoint
 <code class="docutils literal notranslate"><span class="pre">/api/expression-data/&lt;job_id&gt;/results</span></code>) from the server.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="malva_client.models.SearchResult.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">raw_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">client</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/malva_client/models.html#SearchResult.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#malva_client.models.SearchResult.__init__" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">raw_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">client</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">requested_group_by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/malva_client/models.html#SearchResult.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#malva_client.models.SearchResult.__init__" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py property">
@@ -301,6 +301,30 @@ populated on first access to .df by fetching the job results endpoint
 <dt class="sig sig-object py" id="malva_client.models.SearchResult.status">
 <em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">status</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></em><a class="headerlink" href="#malva_client.models.SearchResult.status" title="Link to this definition">¶</a></dt>
 <dd><p>Get the current status of the search</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="malva_client.models.SearchResult.grouping">
+<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">grouping</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><span class="pre">Dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></em><a class="headerlink" href="#malva_client.models.SearchResult.grouping" title="Link to this definition">¶</a></dt>
+<dd><p>Which dimension the result actually carries.</p>
+<p><code class="docutils literal notranslate"><span class="pre">grouping[&quot;applied&quot;]</span></code> is the authoritative answer: <code class="docutils literal notranslate"><span class="pre">&quot;cell_type&quot;</span></code>
+(the legacy view, also returned by a server that could not provide the
+axis) or <code class="docutils literal notranslate"><span class="pre">&quot;leiden&quot;</span></code> (cluster-keyed rows plus <code class="docutils literal notranslate"><span class="pre">cluster_annotations</span></code>).
+A server without the axis, including an older deployment that ignores
+<code class="docutils literal notranslate"><span class="pre">group_by</span></code>, produces a legacy response without a <code class="docutils literal notranslate"><span class="pre">grouping</span></code> block;
+it is reported as the requested axis falling back to <code class="docutils literal notranslate"><span class="pre">&quot;cell_type&quot;</span></code>
+with <code class="docutils literal notranslate"><span class="pre">fallback_reason=&quot;axis_unavailable&quot;</span></code> so callers can always branch
+on <code class="docutils literal notranslate"><span class="pre">applied</span></code>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="malva_client.models.SearchResult.cluster_annotations">
+<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">cluster_annotations</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></em><a class="headerlink" href="#malva_client.models.SearchResult.cluster_annotations" title="Link to this definition">¶</a></dt>
+<dd><p>Per-<code class="docutils literal notranslate"><span class="pre">(sample_id,</span> <span class="pre">cluster_id)</span></code> annotation table (empty when absent).</p>
+<p>Columns: <code class="docutils literal notranslate"><span class="pre">sample_id</span></code>, <code class="docutils literal notranslate"><span class="pre">cluster_id</span></code>, <code class="docutils literal notranslate"><span class="pre">cell_type</span></code>, <code class="docutils literal notranslate"><span class="pre">cl_id</span></code>,
+<code class="docutils literal notranslate"><span class="pre">annotation_method</span></code>, <code class="docutils literal notranslate"><span class="pre">annotation_version</span></code>, <code class="docutils literal notranslate"><span class="pre">n_cells</span></code>. This is the
+map needed to roll cluster rows up to cell types client-side; it is
+empty for a legacy cell-type response.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -339,11 +363,15 @@ enrichment.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="malva_client.models.SearchResult.to_anndata">
 <span class="sig-name descname"><span class="pre">to_anndata</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/malva_client/models.html#SearchResult.to_anndata"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#malva_client.models.SearchResult.to_anndata" title="Link to this definition">¶</a></dt>
-<dd><p>Materialise the aggregated search result as a sample × cell-type AnnData.</p>
-<p>Observations are unique <code class="docutils literal notranslate"><span class="pre">sample_id</span></code> × <code class="docutils literal notranslate"><span class="pre">cell_type</span></code> pairs, variables
-are genes (<code class="docutils literal notranslate"><span class="pre">gene_sequence</span></code>), and <code class="docutils literal notranslate"><span class="pre">X</span></code> is a sparse float32 matrix of
-relative normalized expression (<code class="docutils literal notranslate"><span class="pre">rel</span></code>). Sample metadata is included in
-<code class="docutils literal notranslate"><span class="pre">obs</span></code> when available and provenance is stored in <code class="docutils literal notranslate"><span class="pre">uns['malva']</span></code>.</p>
+<dd><p>Materialise the aggregated search result as an observations × genes AnnData.</p>
+<p>When the result carries Leiden grouping (a <code class="docutils literal notranslate"><span class="pre">cluster_id</span></code> column),
+observations are unique <code class="docutils literal notranslate"><span class="pre">sample_id</span></code> × <code class="docutils literal notranslate"><span class="pre">cluster_id</span></code> pairs and
+<code class="docutils literal notranslate"><span class="pre">obs</span></code> includes <code class="docutils literal notranslate"><span class="pre">cluster_id</span></code> alongside <code class="docutils literal notranslate"><span class="pre">cell_type</span></code>. Legacy results
+without clusters keep the historical <code class="docutils literal notranslate"><span class="pre">sample_id</span></code> × <code class="docutils literal notranslate"><span class="pre">cell_type</span></code>
+layout. Variables are genes (<code class="docutils literal notranslate"><span class="pre">gene_sequence</span></code>), <code class="docutils literal notranslate"><span class="pre">X</span></code> is a sparse
+float32 matrix of relative normalized expression (<code class="docutils literal notranslate"><span class="pre">rel</span></code>), sample
+metadata is included in <code class="docutils literal notranslate"><span class="pre">obs</span></code> when available, and provenance is
+stored in <code class="docutils literal notranslate"><span class="pre">uns['malva']</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">AnnData</span></code></span></p>
@@ -1523,6 +1551,8 @@ a pandas DataFrame and a simple scatter-plot method.</p>
 <li><a class="reference internal" href="#malva_client.models.SearchResult.__init__"><code class="docutils literal notranslate"><span class="pre">SearchResult.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#malva_client.models.SearchResult.job_id"><code class="docutils literal notranslate"><span class="pre">SearchResult.job_id</span></code></a></li>
 <li><a class="reference internal" href="#malva_client.models.SearchResult.status"><code class="docutils literal notranslate"><span class="pre">SearchResult.status</span></code></a></li>
+<li><a class="reference internal" href="#malva_client.models.SearchResult.grouping"><code class="docutils literal notranslate"><span class="pre">SearchResult.grouping</span></code></a></li>
+<li><a class="reference internal" href="#malva_client.models.SearchResult.cluster_annotations"><code class="docutils literal notranslate"><span class="pre">SearchResult.cluster_annotations</span></code></a></li>
 <li><a class="reference internal" href="#malva_client.models.SearchResult.results"><code class="docutils literal notranslate"><span class="pre">SearchResult.results</span></code></a></li>
 <li><a class="reference internal" href="#malva_client.models.SearchResult.total_cells"><code class="docutils literal notranslate"><span class="pre">SearchResult.total_cells</span></code></a></li>
 <li><a class="reference internal" href="#malva_client.models.SearchResult.enrich"><code class="docutils literal notranslate"><span class="pre">SearchResult.enrich()</span></code></a></li>
@@ -1673,7 +1703,7 @@ a pandas DataFrame and a simple scatter-plot method.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=21db0d57"></script>
+</div><script src="../_static/documentation_options.js?v=7e54ce6f"></script>
     <script src="../_static/doctools.js?v=9a2dae69"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

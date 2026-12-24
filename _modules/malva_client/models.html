@@ -565,26 +565,31 @@
     <span class="n">si</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"si"</span><span class="p">,</span> <span class="p">[])</span>
     <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">si</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">{</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">"data"</span><span class="p">:</span> <span class="p">[],</span>
             <span class="s2">"samples"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"samples"</span><span class="p">,</span> <span class="p">[]),</span>
             <span class="s2">"cell_types"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cell_types"</span><span class="p">,</span> <span class="p">[]),</span>
             <span class="s2">"columns"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"columns"</span><span class="p">,</span> <span class="p">[]),</span>
             <span class="s2">"celltype_sample_counts"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"celltype_sample_counts"</span><span class="p">,</span> <span class="p">{}),</span>
         <span class="p">}</span>
-    <span class="n">ci</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ci"</span><span class="p">,</span> <span class="p">[])</span>
-    <span class="n">v0</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v0"</span><span class="p">,</span> <span class="p">[])</span>
-    <span class="n">v1</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v1"</span><span class="p">,</span> <span class="p">[])</span>
-    <span class="n">v2</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v2"</span><span class="p">,</span> <span class="p">[])</span>
-    <span class="n">v3</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v3"</span><span class="p">,</span> <span class="p">[])</span>
-    <span class="n">v4</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v4"</span><span class="p">,</span> <span class="p">[])</span>
-    <span class="k">return</span> <span class="p">{</span>
-        <span class="s2">"data"</span><span class="p">:</span> <span class="p">[[</span><span class="n">si</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">ci</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v0</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v1</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v2</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v3</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v4</span><span class="p">[</span><span class="n">j</span><span class="p">]]</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">)],</span>
-        <span class="s2">"samples"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"samples"</span><span class="p">,</span> <span class="p">[]),</span>
-        <span class="s2">"cell_types"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cell_types"</span><span class="p">,</span> <span class="p">[]),</span>
-        <span class="s2">"columns"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"columns"</span><span class="p">,</span> <span class="p">[]),</span>
-        <span class="s2">"celltype_sample_counts"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"celltype_sample_counts"</span><span class="p">,</span> <span class="p">{}),</span>
-    <span class="p">}</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">ci</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ci"</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">v0</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v0"</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">v1</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v1"</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">v2</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v2"</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">v3</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v3"</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">v4</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v4"</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"data"</span><span class="p">:</span> <span class="p">[[</span><span class="n">si</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">ci</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v0</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v1</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v2</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v3</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v4</span><span class="p">[</span><span class="n">j</span><span class="p">]]</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">)],</span>
+            <span class="s2">"samples"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"samples"</span><span class="p">,</span> <span class="p">[]),</span>
+            <span class="s2">"cell_types"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cell_types"</span><span class="p">,</span> <span class="p">[]),</span>
+            <span class="s2">"columns"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"columns"</span><span class="p">,</span> <span class="p">[]),</span>
+            <span class="s2">"celltype_sample_counts"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"celltype_sample_counts"</span><span class="p">,</span> <span class="p">{}),</span>
+        <span class="p">}</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"clusters"</span><span class="p">,</span> <span class="s2">"group_axis"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">expr_col</span><span class="p">:</span>
+            <span class="n">out</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">expr_col</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">out</span>
 
 
 <div class="viewcode-block" id="MalvaDataFrame">
@@ -1351,6 +1356,84 @@
 
 
 
+<span class="n">_CLUSTER_ANNOTATION_COLUMNS</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"sample_id"</span><span class="p">,</span>
+    <span class="s2">"cluster_id"</span><span class="p">,</span>
+    <span class="s2">"cell_type"</span><span class="p">,</span>
+    <span class="s2">"cl_id"</span><span class="p">,</span>
+    <span class="s2">"annotation_method"</span><span class="p">,</span>
+    <span class="s2">"annotation_version"</span><span class="p">,</span>
+    <span class="s2">"n_cells"</span><span class="p">,</span>
+<span class="p">]</span>
+
+<span class="n">_LEGACY_GROUPING</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"requested"</span><span class="p">:</span> <span class="s2">"cell_type"</span><span class="p">,</span>
+    <span class="s2">"applied"</span><span class="p">:</span> <span class="s2">"cell_type"</span><span class="p">,</span>
+    <span class="s2">"axes"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"cell_type"</span><span class="p">],</span>
+    <span class="s2">"annotation"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="s2">"fallback_reason"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_cluster_annotation_lookup</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Index ``cluster_annotations`` by ``(sample_id, cluster_id)``.</span>
+
+<span class="sd">    Accepts the nested map from the search results and the metadata service's</span>
+<span class="sd">    list shape (``{"clusters": [...]}`` or a bare list of rows).</span>
+<span class="sd">    """</span>
+    <span class="n">lookup</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">raw</span>
+    <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"clusters"</span><span class="p">),</span> <span class="nb">list</span><span class="p">):</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">raw</span><span class="p">[</span><span class="s2">"clusters"</span><span class="p">]</span>
+    <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">sample_id</span><span class="p">,</span> <span class="n">clusters</span> <span class="ow">in</span> <span class="n">raw</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">clusters</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+                <span class="k">continue</span>
+            <span class="k">for</span> <span class="n">cluster_id</span><span class="p">,</span> <span class="n">annotation</span> <span class="ow">in</span> <span class="n">clusters</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">annotation</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+                    <span class="n">row</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span>
+                    <span class="n">row</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"sample_id"</span><span class="p">,</span> <span class="n">sample_id</span><span class="p">)</span>
+                    <span class="n">row</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"cluster_id"</span><span class="p">,</span> <span class="n">cluster_id</span><span class="p">)</span>
+                    <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">lookup</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sample_id"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cluster_id"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">lookup</span><span class="p">[(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"sample_id"</span><span class="p">]),</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"cluster_id"</span><span class="p">]))]</span> <span class="o">=</span> <span class="n">row</span>
+    <span class="k">return</span> <span class="n">lookup</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_cluster_annotation_frame</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The ``cluster_annotations`` table as a DataFrame (empty when absent)."""</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">raw</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)]</span>
+    <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"clusters"</span><span class="p">),</span> <span class="nb">list</span><span class="p">):</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">[</span><span class="s2">"clusters"</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)]</span>
+    <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">sample_id</span><span class="p">,</span> <span class="n">clusters</span> <span class="ow">in</span> <span class="n">raw</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">clusters</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+                <span class="k">continue</span>
+            <span class="k">for</span> <span class="n">cluster_id</span><span class="p">,</span> <span class="n">annotation</span> <span class="ow">in</span> <span class="n">clusters</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">annotation</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+                    <span class="n">row</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span>
+                    <span class="n">row</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"sample_id"</span><span class="p">,</span> <span class="n">sample_id</span><span class="p">)</span>
+                    <span class="n">row</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"cluster_id"</span><span class="p">,</span> <span class="n">cluster_id</span><span class="p">)</span>
+                    <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">frame</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">_CLUSTER_ANNOTATION_COLUMNS</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">frame</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">frame</span><span class="p">[</span><span class="n">column</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">frame</span><span class="p">[</span><span class="n">_CLUSTER_ANNOTATION_COLUMNS</span><span class="p">]</span>
+
+
 <div class="viewcode-block" id="SearchResult">
 <a class="viewcode-back" href="../../api/malva_client.models.html#malva_client.models.SearchResult">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SearchResult</span><span class="p">(</span><span class="n">MalvaDataFrame</span><span class="p">):</span>
@@ -1365,11 +1448,19 @@
 
 <div class="viewcode-block" id="SearchResult.__init__">
 <a class="viewcode-back" href="../../api/malva_client.models.html#malva_client.models.SearchResult.__init__">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">raw_data</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">client</span><span class="p">:</span> <span class="s2">"MalvaClient"</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">raw_data</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+        <span class="n">client</span><span class="p">:</span> <span class="s2">"MalvaClient"</span><span class="p">,</span>
+        <span class="n">requested_group_by</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">raw_data</span> <span class="o">=</span> <span class="n">raw_data</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">client</span> <span class="o">=</span> <span class="n">client</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_enriched</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_job_id</span> <span class="o">=</span> <span class="n">raw_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"job_id"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw_data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="c1"># Remember what the client asked for so a legacy response without a</span>
+        <span class="c1"># ``grouping`` block still reports ``requested`` accurately.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_requested_group_by</span> <span class="o">=</span> <span class="n">requested_group_by</span>
 
         <span class="c1"># Try to build DataFrame immediately; mark for lazy fetch if no data yet.</span>
         <span class="n">expr_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_convert_to_dataframe</span><span class="p">()</span>
@@ -1431,6 +1522,7 @@
         <span class="k">if</span> <span class="ow">not</span> <span class="n">results</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">()</span>
 
+        <span class="n">annotation_lookup</span> <span class="o">=</span> <span class="n">_cluster_annotation_lookup</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">raw_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cluster_annotations"</span><span class="p">))</span>
         <span class="n">all_data</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">gene_seq</span><span class="p">,</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">results</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="k">if</span> <span class="n">gene_seq</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"_"</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
@@ -1447,6 +1539,7 @@
                 <span class="n">columns</span> <span class="o">=</span> <span class="n">expression_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"columns"</span><span class="p">,</span> <span class="p">[])</span>
                 <span class="n">samples</span> <span class="o">=</span> <span class="n">expression_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"samples"</span><span class="p">,</span> <span class="p">[])</span>
                 <span class="n">cell_types</span> <span class="o">=</span> <span class="n">expression_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cell_types"</span><span class="p">,</span> <span class="p">[])</span>
+                <span class="n">clusters</span> <span class="o">=</span> <span class="n">expression_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"clusters"</span><span class="p">,</span> <span class="p">[])</span>
 
                 <span class="k">if</span> <span class="n">data</span> <span class="ow">and</span> <span class="n">columns</span><span class="p">:</span>
                     <span class="c1"># Keep sample x cell-type aggregate rows and expose the same</span>
@@ -1459,11 +1552,20 @@
                             <span class="k">return</span> <span class="n">default</span>
                         <span class="k">return</span> <span class="n">row</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
 
+                    <span class="n">group_col</span> <span class="o">=</span> <span class="p">(</span>
+                        <span class="s2">"cell_type_idx"</span>
+                        <span class="k">if</span> <span class="s2">"cell_type_idx"</span> <span class="ow">in</span> <span class="n">col_idx</span>
+                        <span class="k">else</span> <span class="s2">"cluster_idx"</span>
+                        <span class="k">if</span> <span class="s2">"cluster_idx"</span> <span class="ow">in</span> <span class="n">col_idx</span>
+                        <span class="k">else</span> <span class="s2">"cell_type_idx"</span>
+                    <span class="p">)</span>
+                    <span class="n">group_col_idx</span> <span class="o">=</span> <span class="n">col_idx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">group_col</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+
                     <span class="n">sample_rows</span> <span class="o">=</span> <span class="p">[]</span>
                     <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
                         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">5</span><span class="p">:</span>
                             <span class="n">sample_idx</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">_value</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="s2">"sample_idx"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
-                            <span class="n">cell_type_idx</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">_value</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="s2">"cell_type_idx"</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+                            <span class="n">cell_type_idx</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">_value</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">group_col</span><span class="p">,</span> <span class="n">group_col_idx</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
                             <span class="n">norm_expr</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">_value</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="s2">"norm_expr"</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
                             <span class="n">kpt_expr</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">_value</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="s2">"kpt_expr"</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">norm_expr</span><span class="p">))</span>
                             <span class="n">cell_count</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">_value</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="s2">"cell_count"</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
@@ -1476,27 +1578,42 @@
                                 <span class="k">if</span> <span class="n">sample_idx</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">samples</span><span class="p">)</span>
                                 <span class="k">else</span> <span class="sa">f</span><span class="s2">"sample_</span><span class="si">{</span><span class="n">sample_idx</span><span class="si">}</span><span class="s2">"</span>
                             <span class="p">)</span>
-                            <span class="n">cell_type</span> <span class="o">=</span> <span class="p">(</span>
-                                <span class="n">cell_types</span><span class="p">[</span><span class="n">cell_type_idx</span><span class="p">]</span>
-                                <span class="k">if</span> <span class="n">cell_type_idx</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">cell_types</span><span class="p">)</span>
-                                <span class="k">else</span> <span class="sa">f</span><span class="s2">"celltype_</span><span class="si">{</span><span class="n">cell_type_idx</span><span class="si">}</span><span class="s2">"</span>
-                            <span class="p">)</span>
+                            <span class="n">cluster_id</span> <span class="o">=</span> <span class="kc">None</span>
+                            <span class="k">if</span> <span class="n">clusters</span><span class="p">:</span>
+                                <span class="n">cluster_id</span> <span class="o">=</span> <span class="p">(</span>
+                                    <span class="n">clusters</span><span class="p">[</span><span class="n">cell_type_idx</span><span class="p">]</span>
+                                    <span class="k">if</span> <span class="n">cell_type_idx</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">clusters</span><span class="p">)</span>
+                                    <span class="k">else</span> <span class="sa">f</span><span class="s2">"cluster_</span><span class="si">{</span><span class="n">cell_type_idx</span><span class="si">}</span><span class="s2">"</span>
+                                <span class="p">)</span>
+                            <span class="k">if</span> <span class="n">cell_type_idx</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">cell_types</span><span class="p">):</span>
+                                <span class="n">cell_type</span> <span class="o">=</span> <span class="n">cell_types</span><span class="p">[</span><span class="n">cell_type_idx</span><span class="p">]</span>
+                            <span class="k">elif</span> <span class="n">cluster_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                                <span class="n">cell_type</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">cluster_id</span><span class="p">)</span>
+                            <span class="k">else</span><span class="p">:</span>
+                                <span class="n">cell_type</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"celltype_</span><span class="si">{</span><span class="n">cell_type_idx</span><span class="si">}</span><span class="s2">"</span>
+                            <span class="k">if</span> <span class="n">cluster_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                                <span class="n">annotation</span> <span class="o">=</span> <span class="n">annotation_lookup</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                                    <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">sample_id</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">cluster_id</span><span class="p">))</span>
+                                <span class="p">)</span>
+                                <span class="k">if</span> <span class="n">annotation</span> <span class="ow">and</span> <span class="n">annotation</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cell_type"</span><span class="p">):</span>
+                                    <span class="n">cell_type</span> <span class="o">=</span> <span class="n">annotation</span><span class="p">[</span><span class="s2">"cell_type"</span><span class="p">]</span>
 
-                            <span class="n">sample_rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                                <span class="p">{</span>
-                                    <span class="s2">"sample_idx"</span><span class="p">:</span> <span class="n">sample_idx</span><span class="p">,</span>
-                                    <span class="s2">"cell_type_idx"</span><span class="p">:</span> <span class="n">cell_type_idx</span><span class="p">,</span>
-                                    <span class="s2">"sample_id"</span><span class="p">:</span> <span class="n">sample_id</span><span class="p">,</span>
-                                    <span class="s2">"cell_type"</span><span class="p">:</span> <span class="n">cell_type</span><span class="p">,</span>
-                                    <span class="s2">"gene_sequence"</span><span class="p">:</span> <span class="n">gene_seq</span><span class="p">,</span>
-                                    <span class="s2">"rel"</span><span class="p">:</span> <span class="n">norm_expr</span><span class="p">,</span>
-                                    <span class="s2">"exp"</span><span class="p">:</span> <span class="n">kpt_expr</span><span class="p">,</span>
-                                    <span class="s2">"pct"</span><span class="p">:</span> <span class="n">fraction_positive</span> <span class="o">*</span> <span class="mf">100.0</span><span class="p">,</span>
-                                    <span class="s2">"raw_kmers"</span><span class="p">:</span> <span class="n">raw_kmer_mean</span><span class="p">,</span>
-                                    <span class="s2">"cell_count"</span><span class="p">:</span> <span class="n">cell_count</span><span class="p">,</span>
-                                    <span class="s2">"sample_celltype_id"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sample_id</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">cell_type</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-                                <span class="p">}</span>
-                            <span class="p">)</span>
+                            <span class="n">row_entry</span> <span class="o">=</span> <span class="p">{</span>
+                                <span class="s2">"sample_idx"</span><span class="p">:</span> <span class="n">sample_idx</span><span class="p">,</span>
+                                <span class="s2">"cell_type_idx"</span><span class="p">:</span> <span class="n">cell_type_idx</span><span class="p">,</span>
+                                <span class="s2">"sample_id"</span><span class="p">:</span> <span class="n">sample_id</span><span class="p">,</span>
+                                <span class="s2">"cell_type"</span><span class="p">:</span> <span class="n">cell_type</span><span class="p">,</span>
+                                <span class="s2">"gene_sequence"</span><span class="p">:</span> <span class="n">gene_seq</span><span class="p">,</span>
+                                <span class="s2">"rel"</span><span class="p">:</span> <span class="n">norm_expr</span><span class="p">,</span>
+                                <span class="s2">"exp"</span><span class="p">:</span> <span class="n">kpt_expr</span><span class="p">,</span>
+                                <span class="s2">"pct"</span><span class="p">:</span> <span class="n">fraction_positive</span> <span class="o">*</span> <span class="mf">100.0</span><span class="p">,</span>
+                                <span class="s2">"raw_kmers"</span><span class="p">:</span> <span class="n">raw_kmer_mean</span><span class="p">,</span>
+                                <span class="s2">"cell_count"</span><span class="p">:</span> <span class="n">cell_count</span><span class="p">,</span>
+                                <span class="s2">"sample_celltype_id"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sample_id</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">cell_type</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                            <span class="p">}</span>
+                            <span class="k">if</span> <span class="n">cluster_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                                <span class="n">row_entry</span><span class="p">[</span><span class="s2">"cluster_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">cluster_id</span>
+                            <span class="n">sample_rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row_entry</span><span class="p">)</span>
 
                     <span class="k">if</span> <span class="n">sample_rows</span><span class="p">:</span>
                         <span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">sample_rows</span><span class="p">)</span>
@@ -1536,10 +1653,34 @@
                 <span class="n">df</span><span class="p">[</span><span class="s2">"sample_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"sample_idx"</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span>
                     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">samples</span><span class="p">[</span><span class="n">x</span><span class="p">]</span> <span class="k">if</span> <span class="n">x</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">samples</span><span class="p">)</span> <span class="k">else</span> <span class="n">x</span>
                 <span class="p">)</span>
-            <span class="k">if</span> <span class="s2">"cell_type_idx"</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
-                <span class="n">df</span><span class="p">[</span><span class="s2">"cell_type"</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"cell_type_idx"</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span>
-                    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">cell_types</span><span class="p">[</span><span class="n">x</span><span class="p">]</span> <span class="k">if</span> <span class="n">x</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">cell_types</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"Unknown"</span>
+            <span class="n">clusters</span> <span class="o">=</span> <span class="n">expression_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"clusters"</span><span class="p">,</span> <span class="p">[])</span>
+            <span class="n">group_idx_col</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="s2">"cell_type_idx"</span>
+                <span class="k">if</span> <span class="s2">"cell_type_idx"</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">columns</span>
+                <span class="k">else</span> <span class="s2">"cluster_idx"</span>
+                <span class="k">if</span> <span class="s2">"cluster_idx"</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">columns</span>
+                <span class="k">else</span> <span class="kc">None</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">group_idx_col</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">clusters</span><span class="p">:</span>
+                    <span class="n">df</span><span class="p">[</span><span class="s2">"cluster_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">group_idx_col</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span>
+                        <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">clusters</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)]</span> <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">clusters</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+                    <span class="p">)</span>
+                <span class="n">df</span><span class="p">[</span><span class="s2">"cell_type"</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">group_idx_col</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span>
+                    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">cell_types</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)]</span> <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">cell_types</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"Unknown"</span>
                 <span class="p">)</span>
+                <span class="k">if</span> <span class="n">clusters</span> <span class="ow">and</span> <span class="n">annotation_lookup</span> <span class="ow">and</span> <span class="s2">"sample_id"</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+                    <span class="n">resolved</span> <span class="o">=</span> <span class="p">[]</span>
+                    <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
+                        <span class="n">annotation</span> <span class="o">=</span> <span class="n">annotation_lookup</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                            <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"sample_id"</span><span class="p">]),</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"cluster_id"</span><span class="p">]))</span>
+                        <span class="p">)</span>
+                        <span class="n">resolved</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                            <span class="n">annotation</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cell_type"</span><span class="p">)</span>
+                            <span class="k">if</span> <span class="n">annotation</span> <span class="ow">and</span> <span class="n">annotation</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cell_type"</span><span class="p">)</span>
+                            <span class="k">else</span> <span class="n">row</span><span class="p">[</span><span class="s2">"cell_type"</span><span class="p">]</span>
+                        <span class="p">)</span>
+                    <span class="n">df</span><span class="p">[</span><span class="s2">"cell_type"</span><span class="p">]</span> <span class="o">=</span> <span class="n">resolved</span>
 
             <span class="n">df</span><span class="p">[</span><span class="s2">"gene_sequence"</span><span class="p">]</span> <span class="o">=</span> <span class="n">gene_seq</span>
             <span class="n">all_data</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">df</span><span class="p">)</span>
@@ -1587,6 +1728,60 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Get the current status of the search"""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">raw_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">"unknown"</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">grouping</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Which dimension the result actually carries.</span>
+
+<span class="sd">        ``grouping["applied"]`` is the authoritative answer: ``"cell_type"``</span>
+<span class="sd">        (the legacy view, also returned by a server that could not provide the</span>
+<span class="sd">        axis) or ``"leiden"`` (cluster-keyed rows plus ``cluster_annotations``).</span>
+<span class="sd">        A server without the axis, including an older deployment that ignores</span>
+<span class="sd">        ``group_by``, produces a legacy response without a ``grouping`` block;</span>
+<span class="sd">        it is reported as the requested axis falling back to ``"cell_type"``</span>
+<span class="sd">        with ``fallback_reason="axis_unavailable"`` so callers can always branch</span>
+<span class="sd">        on ``applied``.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ensure_loaded</span><span class="p">()</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">raw_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"grouping"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">raw_data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="n">requested</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="s2">"leiden"</span> <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_requested_group_by"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"leiden"</span> <span class="k">else</span> <span class="s2">"cell_type"</span>
+            <span class="p">)</span>
+            <span class="n">grouping</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">_LEGACY_GROUPING</span><span class="p">)</span>
+            <span class="n">grouping</span><span class="p">[</span><span class="s2">"requested"</span><span class="p">]</span> <span class="o">=</span> <span class="n">requested</span>
+            <span class="n">grouping</span><span class="p">[</span><span class="s2">"fallback_reason"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"axis_unavailable"</span> <span class="k">if</span> <span class="n">requested</span> <span class="o">==</span> <span class="s2">"leiden"</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="k">return</span> <span class="n">grouping</span>
+        <span class="n">applied</span> <span class="o">=</span> <span class="s2">"leiden"</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"applied"</span><span class="p">))</span> <span class="o">==</span> <span class="s2">"leiden"</span> <span class="k">else</span> <span class="s2">"cell_type"</span>
+        <span class="n">axes</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"axes"</span><span class="p">)</span>
+        <span class="n">annotation</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"annotation"</span><span class="p">)</span>
+        <span class="n">requested_raw</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"requested"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">requested_raw</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">requested_raw</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_requested_group_by"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"cell_type"</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"requested"</span><span class="p">:</span> <span class="s2">"leiden"</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">requested_raw</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"leiden"</span> <span class="k">else</span> <span class="s2">"cell_type"</span><span class="p">,</span>
+            <span class="s2">"applied"</span><span class="p">:</span> <span class="n">applied</span><span class="p">,</span>
+            <span class="s2">"axes"</span><span class="p">:</span> <span class="p">(</span>
+                <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">axis</span><span class="p">)</span> <span class="k">for</span> <span class="n">axis</span> <span class="ow">in</span> <span class="n">axes</span><span class="p">]</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">axes</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span>
+                <span class="k">else</span> <span class="p">([</span><span class="s2">"cell_type"</span><span class="p">,</span> <span class="s2">"leiden"</span><span class="p">]</span> <span class="k">if</span> <span class="n">applied</span> <span class="o">==</span> <span class="s2">"leiden"</span> <span class="k">else</span> <span class="p">[</span><span class="s2">"cell_type"</span><span class="p">])</span>
+            <span class="p">),</span>
+            <span class="s2">"annotation"</span><span class="p">:</span> <span class="n">annotation</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">annotation</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="s2">"fallback_reason"</span><span class="p">:</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fallback_reason"</span><span class="p">),</span>
+        <span class="p">}</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">cluster_annotations</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Per-``(sample_id, cluster_id)`` annotation table (empty when absent).</span>
+
+<span class="sd">        Columns: ``sample_id``, ``cluster_id``, ``cell_type``, ``cl_id``,</span>
+<span class="sd">        ``annotation_method``, ``annotation_version``, ``n_cells``. This is the</span>
+<span class="sd">        map needed to roll cluster rows up to cell types client-side; it is</span>
+<span class="sd">        empty for a legacy cell-type response.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ensure_loaded</span><span class="p">()</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">raw_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cluster_annotations"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">raw_data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">_cluster_annotation_frame</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">results</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
@@ -1704,12 +1899,16 @@
 <div class="viewcode-block" id="SearchResult.to_anndata">
 <a class="viewcode-back" href="../../api/malva_client.models.html#malva_client.models.SearchResult.to_anndata">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">to_anndata</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ad</span><span class="o">.</span><span class="n">AnnData</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Materialise the aggregated search result as a sample × cell-type AnnData.</span>
+<span class="w">        </span><span class="sd">"""Materialise the aggregated search result as an observations × genes AnnData.</span>
 
-<span class="sd">        Observations are unique ``sample_id`` × ``cell_type`` pairs, variables</span>
-<span class="sd">        are genes (``gene_sequence``), and ``X`` is a sparse float32 matrix of</span>
-<span class="sd">        relative normalized expression (``rel``). Sample metadata is included in</span>
-<span class="sd">        ``obs`` when available and provenance is stored in ``uns['malva']``.</span>
+<span class="sd">        When the result carries Leiden grouping (a ``cluster_id`` column),</span>
+<span class="sd">        observations are unique ``sample_id`` × ``cluster_id`` pairs and</span>
+<span class="sd">        ``obs`` includes ``cluster_id`` alongside ``cell_type``. Legacy results</span>
+<span class="sd">        without clusters keep the historical ``sample_id`` × ``cell_type``</span>
+<span class="sd">        layout. Variables are genes (``gene_sequence``), ``X`` is a sparse</span>
+<span class="sd">        float32 matrix of relative normalized expression (``rel``), sample</span>
+<span class="sd">        metadata is included in ``obs`` when available, and provenance is</span>
+<span class="sd">        stored in ``uns['malva']``.</span>
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_ensure_loaded</span><span class="p">()</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_df</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
@@ -1728,7 +1927,18 @@
             <span class="n">frame</span><span class="p">[</span><span class="s2">"_value"</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
             <span class="n">value_column</span> <span class="o">=</span> <span class="s2">"_value"</span>
 
-        <span class="n">frame</span><span class="p">[</span><span class="s2">"_obs_key"</span><span class="p">]</span> <span class="o">=</span> <span class="n">frame</span><span class="p">[</span><span class="s2">"sample_id"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="o">+</span> <span class="s2">":"</span> <span class="o">+</span> <span class="n">frame</span><span class="p">[</span><span class="s2">"cell_type"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
+        <span class="n">use_clusters</span> <span class="o">=</span> <span class="s2">"cluster_id"</span> <span class="ow">in</span> <span class="n">frame</span><span class="o">.</span><span class="n">columns</span> <span class="ow">and</span> <span class="n">frame</span><span class="p">[</span><span class="s2">"cluster_id"</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span><span class="o">.</span><span class="n">any</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">use_clusters</span><span class="p">:</span>
+            <span class="n">frame</span><span class="p">[</span><span class="s2">"_cluster_key"</span><span class="p">]</span> <span class="o">=</span> <span class="n">frame</span><span class="p">[</span><span class="s2">"cluster_id"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
+            <span class="n">frame</span><span class="p">[</span><span class="s2">"_obs_key"</span><span class="p">]</span> <span class="o">=</span> <span class="n">frame</span><span class="p">[</span><span class="s2">"sample_id"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="o">+</span> <span class="s2">":"</span> <span class="o">+</span> <span class="n">frame</span><span class="p">[</span><span class="s2">"_cluster_key"</span><span class="p">]</span>
+            <span class="n">obs_axis</span> <span class="o">=</span> <span class="s2">"sample_id:cluster_id"</span>
+            <span class="n">layout</span> <span class="o">=</span> <span class="s2">"sample_x_cluster_by_gene"</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">frame</span><span class="p">[</span><span class="s2">"_obs_key"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">frame</span><span class="p">[</span><span class="s2">"sample_id"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="o">+</span> <span class="s2">":"</span> <span class="o">+</span> <span class="n">frame</span><span class="p">[</span><span class="s2">"cell_type"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="n">obs_axis</span> <span class="o">=</span> <span class="s2">"sample_id:cell_type"</span>
+            <span class="n">layout</span> <span class="o">=</span> <span class="s2">"sample_x_cell_type_by_gene"</span>
         <span class="n">frame</span><span class="p">[</span><span class="s2">"_gene_key"</span><span class="p">]</span> <span class="o">=</span> <span class="n">frame</span><span class="p">[</span><span class="s2">"gene_sequence"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
 
         <span class="n">obs_keys</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">pd</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">frame</span><span class="p">[</span><span class="s2">"_obs_key"</span><span class="p">])</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
@@ -1749,11 +1959,14 @@
 
         <span class="c1"># One representative row per observation for metadata columns.</span>
         <span class="n">representative</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="s2">"_obs_key"</span><span class="p">)</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">"_obs_key"</span><span class="p">)</span>
+        <span class="n">obs_data</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"sample_id"</span><span class="p">:</span> <span class="n">representative</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">obs_keys</span><span class="p">,</span> <span class="s2">"sample_id"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span>
+            <span class="s2">"cell_type"</span><span class="p">:</span> <span class="n">representative</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">obs_keys</span><span class="p">,</span> <span class="s2">"cell_type"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="n">use_clusters</span><span class="p">:</span>
+            <span class="n">obs_data</span><span class="p">[</span><span class="s2">"cluster_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">representative</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">obs_keys</span><span class="p">,</span> <span class="s2">"cluster_id"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
         <span class="n">obs</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-            <span class="p">{</span>
-                <span class="s2">"sample_id"</span><span class="p">:</span> <span class="n">representative</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">obs_keys</span><span class="p">,</span> <span class="s2">"sample_id"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span>
-                <span class="s2">"cell_type"</span><span class="p">:</span> <span class="n">representative</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">obs_keys</span><span class="p">,</span> <span class="s2">"cell_type"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span>
-            <span class="p">},</span>
+            <span class="n">obs_data</span><span class="p">,</span>
             <span class="n">index</span><span class="o">=</span><span class="n">pd</span><span class="o">.</span><span class="n">Index</span><span class="p">(</span><span class="n">_make_unique_names</span><span class="p">(</span><span class="n">obs_keys</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">"obs_names"</span><span class="p">),</span>
         <span class="p">)</span>
         <span class="n">metadata</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sample_metadata</span>
@@ -1776,17 +1989,18 @@
         <span class="n">var</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="n">pd</span><span class="o">.</span><span class="n">Index</span><span class="p">(</span><span class="n">var_keys</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"gene_sequence"</span><span class="p">))</span>
 
         <span class="n">result</span> <span class="o">=</span> <span class="n">ad</span><span class="o">.</span><span class="n">AnnData</span><span class="p">(</span><span class="n">X</span><span class="o">=</span><span class="n">matrix</span><span class="p">,</span> <span class="n">obs</span><span class="o">=</span><span class="n">obs</span><span class="p">,</span> <span class="n">var</span><span class="o">=</span><span class="n">var</span><span class="p">)</span>
-        <span class="n">result</span><span class="o">.</span><span class="n">uns</span><span class="p">[</span><span class="s2">"malva"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_json_safe</span><span class="p">(</span>
-            <span class="p">{</span>
-                <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"search"</span><span class="p">,</span>
-                <span class="s2">"job_id"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">job_id</span><span class="p">,</span>
-                <span class="s2">"status"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
-                <span class="s2">"layout"</span><span class="p">:</span> <span class="s2">"sample_x_cell_type_by_gene"</span><span class="p">,</span>
-                <span class="s2">"value"</span><span class="p">:</span> <span class="n">value_column</span><span class="p">,</span>
-                <span class="s2">"obs_axis"</span><span class="p">:</span> <span class="s2">"sample_id:cell_type"</span><span class="p">,</span>
-                <span class="s2">"var_axis"</span><span class="p">:</span> <span class="s2">"gene_sequence"</span><span class="p">,</span>
-            <span class="p">}</span>
-        <span class="p">)</span>
+        <span class="n">uns</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"search"</span><span class="p">,</span>
+            <span class="s2">"job_id"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">job_id</span><span class="p">,</span>
+            <span class="s2">"status"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+            <span class="s2">"layout"</span><span class="p">:</span> <span class="n">layout</span><span class="p">,</span>
+            <span class="s2">"value"</span><span class="p">:</span> <span class="n">value_column</span><span class="p">,</span>
+            <span class="s2">"obs_axis"</span><span class="p">:</span> <span class="n">obs_axis</span><span class="p">,</span>
+            <span class="s2">"var_axis"</span><span class="p">:</span> <span class="s2">"gene_sequence"</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="n">use_clusters</span><span class="p">:</span>
+            <span class="n">uns</span><span class="p">[</span><span class="s2">"grouping"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">grouping</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">uns</span><span class="p">[</span><span class="s2">"malva"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_json_safe</span><span class="p">(</span><span class="n">uns</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span></div>
 
 
@@ -4717,7 +4931,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=21db0d57"></script>
+</div><script src="../../_static/documentation_options.js?v=7e54ce6f"></script>
     <script src="../../_static/doctools.js?v=9a2dae69"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

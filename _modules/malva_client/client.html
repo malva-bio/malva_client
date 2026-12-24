@@ -405,32 +405,126 @@
 
 <span class="n">_ENDPOINT_STYLES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"canonical"</span><span class="p">,</span> <span class="s2">"legacy"</span><span class="p">}</span>
 
+<span class="c1"># Result grouping axes understood by the server. `None` means "omit the field"</span>
+<span class="c1"># and keeps the historical (sample, cell_type) payload byte-identical.</span>
+<span class="n">_GROUP_BY_AXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"cell_type"</span><span class="p">,</span> <span class="s2">"leiden"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_validate_group_by</span><span class="p">(</span><span class="n">group_by</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return a normalised ``group_by`` value or raise ``ValueError``."""</span>
+    <span class="n">axis</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">group_by</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">axis</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_GROUP_BY_AXES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"group_by must be 'cell_type' or 'leiden' (or None to omit it)"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">axis</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_normalise_group_by</span><span class="p">(</span><span class="n">group_by</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Validate ``group_by``; ``None`` keeps the legacy request (omitted field)."""</span>
+    <span class="k">if</span> <span class="n">group_by</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">_validate_group_by</span><span class="p">(</span><span class="n">group_by</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_group_by_validation_error</span><span class="p">(</span><span class="n">exc</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a server error looks like a rejected ``group_by`` field/value."""</span>
+    <span class="n">message</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">if</span> <span class="s2">"group_by"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">message</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">marker</span> <span class="ow">in</span> <span class="n">message</span>
+        <span class="k">for</span> <span class="n">marker</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="s2">"extra"</span><span class="p">,</span>
+            <span class="s2">"unexpected"</span><span class="p">,</span>
+            <span class="s2">"unknown"</span><span class="p">,</span>
+            <span class="s2">"not permitted"</span><span class="p">,</span>
+            <span class="s2">"not supported"</span><span class="p">,</span>
+            <span class="s2">"unsupported"</span><span class="p">,</span>
+            <span class="s2">"validation"</span><span class="p">,</span>
+            <span class="s2">"invalid"</span><span class="p">,</span>
+            <span class="s2">"422"</span><span class="p">,</span>
+            <span class="s2">"400"</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fallback_grouping_block</span><span class="p">(</span><span class="n">requested</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""A legacy cell-type grouping block for a server without the Leiden axis."""</span>
+    <span class="n">axis</span> <span class="o">=</span> <span class="s2">"leiden"</span> <span class="k">if</span> <span class="n">requested</span> <span class="o">==</span> <span class="s2">"leiden"</span> <span class="k">else</span> <span class="s2">"cell_type"</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"requested"</span><span class="p">:</span> <span class="n">axis</span><span class="p">,</span>
+        <span class="s2">"applied"</span><span class="p">:</span> <span class="s2">"cell_type"</span><span class="p">,</span>
+        <span class="s2">"axes"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"cell_type"</span><span class="p">],</span>
+        <span class="s2">"annotation"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"fallback_reason"</span><span class="p">:</span> <span class="s2">"axis_unavailable"</span> <span class="k">if</span> <span class="n">axis</span> <span class="o">==</span> <span class="s2">"leiden"</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_merge_federated_grouping</span><span class="p">(</span><span class="n">blocks</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Collapse per-shard ``grouping`` blocks into one federation-level view.</span>
+
+<span class="sd">    A federation is only truly Leiden-grouped when every contributing shard</span>
+<span class="sd">    applied the axis; one fallback shard means the merged frame is the usual</span>
+<span class="sd">    cell-type view (with a ``mixed_federation`` reason), never a frame with</span>
+<span class="sd">    silently dropped rows.</span>
+<span class="sd">    """</span>
+    <span class="n">blocks</span> <span class="o">=</span> <span class="p">[</span><span class="n">block</span> <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">blocks</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">block</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">blocks</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">requested</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"leiden"</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"requested"</span><span class="p">))</span> <span class="o">==</span> <span class="s2">"leiden"</span> <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">blocks</span><span class="p">)</span>
+        <span class="k">else</span> <span class="s2">"cell_type"</span>
+    <span class="p">)</span>
+    <span class="n">leiden</span> <span class="o">=</span> <span class="p">[</span><span class="n">block</span> <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">blocks</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"applied"</span><span class="p">))</span> <span class="o">==</span> <span class="s2">"leiden"</span><span class="p">]</span>
+    <span class="n">applied</span> <span class="o">=</span> <span class="s2">"cell_type"</span>
+    <span class="n">reason</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">requested</span> <span class="o">==</span> <span class="s2">"leiden"</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">leiden</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">leiden</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">blocks</span><span class="p">):</span>
+            <span class="n">applied</span> <span class="o">=</span> <span class="s2">"leiden"</span>
+        <span class="k">elif</span> <span class="n">leiden</span><span class="p">:</span>
+            <span class="n">reason</span> <span class="o">=</span> <span class="s2">"mixed_federation"</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">reason</span> <span class="o">=</span> <span class="n">blocks</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fallback_reason"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"axis_unavailable"</span>
+    <span class="n">axes</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"cell_type"</span><span class="p">,</span> <span class="s2">"leiden"</span><span class="p">]</span> <span class="k">if</span> <span class="n">applied</span> <span class="o">==</span> <span class="s2">"leiden"</span> <span class="k">else</span> <span class="p">[</span><span class="s2">"cell_type"</span><span class="p">]</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"requested"</span><span class="p">:</span> <span class="n">requested</span><span class="p">,</span>
+        <span class="s2">"applied"</span><span class="p">:</span> <span class="n">applied</span><span class="p">,</span>
+        <span class="s2">"axes"</span><span class="p">:</span> <span class="n">axes</span><span class="p">,</span>
+        <span class="s2">"annotation"</span><span class="p">:</span> <span class="n">leiden</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"annotation"</span><span class="p">)</span> <span class="k">if</span> <span class="n">leiden</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"fallback_reason"</span><span class="p">:</span> <span class="n">reason</span><span class="p">,</span>
+    <span class="p">}</span>
+
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_expr_data_from_columnar</span><span class="p">(</span><span class="n">expr_col</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Reconstruct row-major expression_data from compact_v2 columnar format."""</span>
     <span class="n">si</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"si"</span><span class="p">,</span> <span class="p">[])</span>
     <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">si</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">{</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">"data"</span><span class="p">:</span> <span class="p">[],</span>
             <span class="s2">"samples"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"samples"</span><span class="p">,</span> <span class="p">[]),</span>
             <span class="s2">"cell_types"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cell_types"</span><span class="p">,</span> <span class="p">[]),</span>
             <span class="s2">"columns"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"columns"</span><span class="p">,</span> <span class="p">[]),</span>
             <span class="s2">"celltype_sample_counts"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"celltype_sample_counts"</span><span class="p">,</span> <span class="p">{}),</span>
         <span class="p">}</span>
-    <span class="n">ci</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ci"</span><span class="p">,</span> <span class="p">[])</span>
-    <span class="n">v0</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v0"</span><span class="p">,</span> <span class="p">[])</span>
-    <span class="n">v1</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v1"</span><span class="p">,</span> <span class="p">[])</span>
-    <span class="n">v2</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v2"</span><span class="p">,</span> <span class="p">[])</span>
-    <span class="n">v3</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v3"</span><span class="p">,</span> <span class="p">[])</span>
-    <span class="n">v4</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v4"</span><span class="p">,</span> <span class="p">[])</span>
-    <span class="k">return</span> <span class="p">{</span>
-        <span class="s2">"data"</span><span class="p">:</span> <span class="p">[[</span><span class="n">si</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">ci</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v0</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v1</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v2</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v3</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v4</span><span class="p">[</span><span class="n">j</span><span class="p">]]</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">)],</span>
-        <span class="s2">"samples"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"samples"</span><span class="p">,</span> <span class="p">[]),</span>
-        <span class="s2">"cell_types"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cell_types"</span><span class="p">,</span> <span class="p">[]),</span>
-        <span class="s2">"columns"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"columns"</span><span class="p">,</span> <span class="p">[]),</span>
-        <span class="s2">"celltype_sample_counts"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"celltype_sample_counts"</span><span class="p">,</span> <span class="p">{}),</span>
-    <span class="p">}</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">ci</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ci"</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">v0</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v0"</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">v1</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v1"</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">v2</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v2"</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">v3</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v3"</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">v4</span> <span class="o">=</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"v4"</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"data"</span><span class="p">:</span> <span class="p">[[</span><span class="n">si</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">ci</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v0</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v1</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v2</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v3</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">v4</span><span class="p">[</span><span class="n">j</span><span class="p">]]</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">)],</span>
+            <span class="s2">"samples"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"samples"</span><span class="p">,</span> <span class="p">[]),</span>
+            <span class="s2">"cell_types"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cell_types"</span><span class="p">,</span> <span class="p">[]),</span>
+            <span class="s2">"columns"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"columns"</span><span class="p">,</span> <span class="p">[]),</span>
+            <span class="s2">"celltype_sample_counts"</span><span class="p">:</span> <span class="n">expr_col</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"celltype_sample_counts"</span><span class="p">,</span> <span class="p">{}),</span>
+        <span class="p">}</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"clusters"</span><span class="p">,</span> <span class="s2">"group_axis"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">expr_col</span><span class="p">:</span>
+            <span class="n">out</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">expr_col</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">out</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_looks_like_raw_counts</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">sample_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10000</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -834,6 +928,9 @@
         <span class="c1"># call to one of them skips the compact request, so an older deployment</span>
         <span class="c1"># pays the compatibility probe only once per client.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_cell_stream_legacy_urls</span><span class="p">:</span> <span class="n">Set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="c1"># (base_url, operation) pairs whose server rejected ``group_by`` as an</span>
+        <span class="c1"># unknown field (a pre-Leiden deployment configured to forbid extras).</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_group_by_fallback_keys</span><span class="p">:</span> <span class="n">Set</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">session</span> <span class="o">=</span> <span class="n">requests</span><span class="o">.</span><span class="n">Session</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">verify</span> <span class="o">=</span> <span class="n">verify_ssl</span>
@@ -1147,6 +1244,7 @@
         <span class="n">max_kmer_presence</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">window_size</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">threshold</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">group_by</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"leiden"</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Build the POST /search payload with correctly mapped parameters.</span>
 
@@ -1154,6 +1252,9 @@
 <span class="sd">        the HTTP level) to avoid holding a long-lived connection that would</span>
 <span class="sd">        hit nginx proxy_read_timeout on slow queries.  The client-level</span>
 <span class="sd">        wait_for_completion flag is handled by polling after submission.</span>
+
+<span class="sd">        ``group_by`` defaults to ``"leiden"``. Passing ``None`` omits the field</span>
+<span class="sd">        entirely, keeping the legacy (sample, cell_type) payload byte-identical.</span>
 <span class="sd">        """</span>
         <span class="n">payload</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">"query"</span><span class="p">:</span> <span class="n">query</span><span class="p">,</span>
@@ -1177,9 +1278,50 @@
             <span class="k">if</span> <span class="ow">not</span> <span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">threshold</span> <span class="o">&lt;=</span> <span class="mf">1.0</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"threshold must be between 0.0 and 1.0"</span><span class="p">)</span>
             <span class="n">payload</span><span class="p">[</span><span class="s2">"threshold"</span><span class="p">]</span> <span class="o">=</span> <span class="n">threshold</span>
+        <span class="k">if</span> <span class="n">group_by</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">payload</span><span class="p">[</span><span class="s2">"group_by"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_validate_group_by</span><span class="p">(</span><span class="n">group_by</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dataset_id</span><span class="p">:</span>
             <span class="n">payload</span><span class="p">[</span><span class="s2">"dataset_id"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dataset_id</span>
         <span class="k">return</span> <span class="n">payload</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_submit_search_request</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">endpoint</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">payload</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">operation</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"search"</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""POST a search payload, retrying once without ``group_by`` if needed.</span>
+
+<span class="sd">        Servers that predate the Leiden axis either ignore ``group_by`` (and</span>
+<span class="sd">        return a legacy response lacking a grouping block) or reject it as an</span>
+<span class="sd">        unknown field. In the latter case the request is retried without the</span>
+<span class="sd">        field and the outcome is remembered per base URL and operation, so a</span>
+<span class="sd">        defaulted Leiden request never breaks an older deployment.</span>
+<span class="sd">        """</span>
+        <span class="n">body</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
+        <span class="n">cache</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_group_by_fallback_keys"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">cache</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">cache</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_group_by_fallback_keys</span> <span class="o">=</span> <span class="n">cache</span>
+        <span class="n">fallback_key</span> <span class="o">=</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"base_url"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)),</span> <span class="n">operation</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">fallback_key</span> <span class="ow">in</span> <span class="n">cache</span><span class="p">:</span>
+            <span class="n">body</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"group_by"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_request</span><span class="p">(</span><span class="s2">"POST"</span><span class="p">,</span> <span class="n">endpoint</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="n">body</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">MalvaAPIError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s2">"group_by"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">body</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_is_group_by_validation_error</span><span class="p">(</span><span class="n">exc</span><span class="p">):</span>
+                <span class="k">raise</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+                <span class="s2">"Server rejected group_by for </span><span class="si">%s</span><span class="s2">; retrying without the field: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">operation</span><span class="p">,</span>
+                <span class="n">exc</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">retry_body</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+            <span class="n">retry_body</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"group_by"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_request</span><span class="p">(</span><span class="s2">"POST"</span><span class="p">,</span> <span class="n">endpoint</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="n">retry_body</span><span class="p">)</span>
+            <span class="n">cache</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">fallback_key</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">response</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_get_job_status_lightweight</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Fetch job status without forcing the server to return result data."""</span>
@@ -1204,7 +1346,12 @@
         <span class="k">return</span> <span class="n">max_delay</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_poll_until_complete</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">job_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">poll_interval</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">max_wait</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"search"</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">job_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">poll_interval</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">max_wait</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">context</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"search"</span><span class="p">,</span>
+        <span class="n">requested_group_by</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SearchResult</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Poll GET /search/&lt;job_id&gt; until completed, return lazy SearchResult."""</span>
         <span class="n">start_time</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
@@ -1215,7 +1362,11 @@
                 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">context</span><span class="si">}</span><span class="s2"> status: </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="s2">"completed"</span><span class="p">:</span>
                     <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">context</span><span class="si">}</span><span class="s2"> completed: </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-                    <span class="k">return</span> <span class="n">SearchResult</span><span class="p">({</span><span class="s2">"job_id"</span><span class="p">:</span> <span class="n">job_id</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"completed"</span><span class="p">},</span> <span class="bp">self</span><span class="p">)</span>
+                    <span class="k">return</span> <span class="n">SearchResult</span><span class="p">(</span>
+                        <span class="p">{</span><span class="s2">"job_id"</span><span class="p">:</span> <span class="n">job_id</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"completed"</span><span class="p">},</span>
+                        <span class="bp">self</span><span class="p">,</span>
+                        <span class="n">requested_group_by</span><span class="o">=</span><span class="n">requested_group_by</span><span class="p">,</span>
+                    <span class="p">)</span>
                 <span class="k">elif</span> <span class="n">status</span> <span class="o">==</span> <span class="s2">"error"</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="n">MalvaAPIError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">context</span><span class="si">}</span><span class="s2"> failed: </span><span class="si">{</span><span class="n">resp</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'error'</span><span class="p">,</span><span class="w"> </span><span class="s1">'unknown'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
             <span class="k">except</span> <span class="n">MalvaAPIError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
@@ -1242,6 +1393,7 @@
         <span class="n">max_kmer_presence</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100000</span><span class="p">,</span>
         <span class="n">window_size</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">threshold</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">group_by</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"leiden"</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SearchResult</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Search by gene name, natural-language description, or DNA sequence.</span>
@@ -1278,6 +1430,13 @@
 <span class="sd">                uses its default.</span>
 <span class="sd">            threshold: Match threshold between 0.0 and 1.0. If omitted, the</span>
 <span class="sd">                server uses its default.</span>
+<span class="sd">            group_by: Result dimension requested from the server. Defaults to</span>
+<span class="sd">                ``"leiden"`` (cluster-keyed rows plus ``cluster_annotations``).</span>
+<span class="sd">                Pass ``"cell_type"`` to ask explicitly for the legacy view, or</span>
+<span class="sd">                ``None`` to omit the field entirely for an older payload.</span>
+<span class="sd">                Inspect ``result.grouping["applied"]`` to see which dimension</span>
+<span class="sd">                the server actually returned; a server without the axis (or an</span>
+<span class="sd">                older deployment) falls back to ``"cell_type"``.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            :class:`SearchResult` with per-(sample, cell-type) expression</span>
@@ -1293,6 +1452,7 @@
 <span class="sd">                                    stranded=False,</span>
 <span class="sd">                                    max_kmer_presence=50000)</span>
 <span class="sd">        """</span>
+        <span class="n">requested_group_by</span> <span class="o">=</span> <span class="n">_normalise_group_by</span><span class="p">(</span><span class="n">group_by</span><span class="p">)</span>
         <span class="n">payload</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_search_payload</span><span class="p">(</span>
             <span class="n">query</span><span class="p">,</span>
             <span class="n">wait_for_completion</span><span class="p">,</span>
@@ -1304,8 +1464,9 @@
             <span class="n">max_kmer_presence</span><span class="p">,</span>
             <span class="n">window_size</span><span class="p">,</span>
             <span class="n">threshold</span><span class="p">,</span>
+            <span class="n">requested_group_by</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_request</span><span class="p">(</span><span class="s2">"POST"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_endpoint</span><span class="p">(</span><span class="s2">"search"</span><span class="p">),</span> <span class="n">json</span><span class="o">=</span><span class="n">payload</span><span class="p">)</span>
+        <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_submit_search_request</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_endpoint</span><span class="p">(</span><span class="s2">"search"</span><span class="p">),</span> <span class="n">payload</span><span class="p">)</span>
 
         <span class="n">job_id</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"job_id"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">job_id</span><span class="p">:</span>
@@ -1325,6 +1486,7 @@
                     <span class="s2">"aggregate_expression"</span><span class="p">:</span> <span class="n">aggregate_expression</span><span class="p">,</span>
                 <span class="p">},</span>
                 <span class="bp">self</span><span class="p">,</span>
+                <span class="n">requested_group_by</span><span class="o">=</span><span class="n">requested_group_by</span><span class="p">,</span>
             <span class="p">)</span>
 
         <span class="k">if</span> <span class="ow">not</span> <span class="n">wait_for_completion</span><span class="p">:</span>
@@ -1335,9 +1497,16 @@
                     <span class="s2">"aggregate_expression"</span><span class="p">:</span> <span class="n">aggregate_expression</span><span class="p">,</span>
                 <span class="p">},</span>
                 <span class="bp">self</span><span class="p">,</span>
+                <span class="n">requested_group_by</span><span class="o">=</span><span class="n">requested_group_by</span><span class="p">,</span>
             <span class="p">)</span>
 
-        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_poll_until_complete</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="n">poll_interval</span><span class="p">,</span> <span class="n">max_wait</span><span class="p">,</span> <span class="s2">"search"</span><span class="p">)</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_poll_until_complete</span><span class="p">(</span>
+            <span class="n">job_id</span><span class="p">,</span>
+            <span class="n">poll_interval</span><span class="p">,</span>
+            <span class="n">max_wait</span><span class="p">,</span>
+            <span class="s2">"search"</span><span class="p">,</span>
+            <span class="n">requested_group_by</span><span class="o">=</span><span class="n">requested_group_by</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="n">result</span><span class="o">.</span><span class="n">raw_data</span><span class="p">[</span><span class="s2">"aggregate_expression"</span><span class="p">]</span> <span class="o">=</span> <span class="n">aggregate_expression</span>
         <span class="k">return</span> <span class="n">result</span></div>
 
@@ -2944,6 +3113,7 @@
         <span class="n">stranded</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">min_kmer_presence</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
         <span class="n">max_kmer_presence</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100000</span><span class="p">,</span>
+        <span class="n">group_by</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"leiden"</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SearchResult</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Search for one or more DNA sequences.</span>
@@ -2976,9 +3146,12 @@
 <span class="sd">                many cells.  Default ``0`` (no lower filter).</span>
 <span class="sd">            max_kmer_presence: Exclude k-mers that appear in more than this</span>
 <span class="sd">                many cells.  Default ``100000``.</span>
+<span class="sd">            group_by: Result dimension requested from the server. Defaults to</span>
+<span class="sd">                ``"leiden"``; pass ``"cell_type"`` explicitly for the legacy</span>
+<span class="sd">                view or ``None`` to omit the field.</span>
 
 <span class="sd">        Returns:</span>
-<span class="sd">            :class:`SearchResult` with per-(sample, cell-type) aggregates.</span>
+<span class="sd">            :class:`SearchResult` with per-(sample, grouping) aggregates.</span>
 
 <span class="sd">        Examples::</span>
 
@@ -2996,6 +3169,7 @@
 <span class="sd">                                              stranded=False,</span>
 <span class="sd">                                              max_kmer_presence=50000)</span>
 <span class="sd">        """</span>
+        <span class="n">requested_group_by</span> <span class="o">=</span> <span class="n">_normalise_group_by</span><span class="p">(</span><span class="n">group_by</span><span class="p">)</span>
         <span class="n">valid_nucleotides</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="s2">"ATGCUN"</span><span class="p">)</span>
 
         <span class="c1"># ── Single sequence ────────────────────────────────────────────────</span>
@@ -3018,6 +3192,7 @@
                 <span class="n">stranded</span><span class="o">=</span><span class="n">stranded</span><span class="p">,</span>
                 <span class="n">min_kmer_presence</span><span class="o">=</span><span class="n">min_kmer_presence</span><span class="p">,</span>
                 <span class="n">max_kmer_presence</span><span class="o">=</span><span class="n">max_kmer_presence</span><span class="p">,</span>
+                <span class="n">group_by</span><span class="o">=</span><span class="n">requested_group_by</span><span class="p">,</span>
             <span class="p">)</span>
 
         <span class="c1"># ── Batch (list of sequences) ──────────────────────────────────────</span>
@@ -3057,6 +3232,7 @@
             <span class="n">stranded</span><span class="p">,</span>
             <span class="n">min_kmer_presence</span><span class="p">,</span>
             <span class="n">max_kmer_presence</span><span class="p">,</span>
+            <span class="n">group_by</span><span class="o">=</span><span class="n">requested_group_by</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">payload</span><span class="p">[</span><span class="s2">"fasta_sequences"</span><span class="p">]</span> <span class="o">=</span> <span class="n">fasta_content</span>
 
@@ -3064,7 +3240,7 @@
             <span class="sa">f</span><span class="s2">"Submitting batch search: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">sequences</span><span class="p">)</span><span class="si">}</span><span class="s2"> sequences, </span><span class="si">{</span><span class="n">total_nt</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> total nucleotides"</span>
         <span class="p">)</span>
 
-        <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_request</span><span class="p">(</span><span class="s2">"POST"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_endpoint</span><span class="p">(</span><span class="s2">"search"</span><span class="p">),</span> <span class="n">json</span><span class="o">=</span><span class="n">payload</span><span class="p">)</span>
+        <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_submit_search_request</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_endpoint</span><span class="p">(</span><span class="s2">"search"</span><span class="p">),</span> <span class="n">payload</span><span class="p">)</span>
 
         <span class="n">job_id</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"job_id"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">job_id</span><span class="p">:</span>
@@ -3084,6 +3260,7 @@
                     <span class="s2">"aggregate_expression"</span><span class="p">:</span> <span class="n">aggregate_expression</span><span class="p">,</span>
                 <span class="p">},</span>
                 <span class="bp">self</span><span class="p">,</span>
+                <span class="n">requested_group_by</span><span class="o">=</span><span class="n">requested_group_by</span><span class="p">,</span>
             <span class="p">)</span>
 
         <span class="k">if</span> <span class="ow">not</span> <span class="n">wait_for_completion</span><span class="p">:</span>
@@ -3094,9 +3271,16 @@
                     <span class="s2">"aggregate_expression"</span><span class="p">:</span> <span class="n">aggregate_expression</span><span class="p">,</span>
                 <span class="p">},</span>
                 <span class="bp">self</span><span class="p">,</span>
+                <span class="n">requested_group_by</span><span class="o">=</span><span class="n">requested_group_by</span><span class="p">,</span>
             <span class="p">)</span>
 
-        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_poll_until_complete</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="n">poll_interval</span><span class="p">,</span> <span class="n">max_wait</span><span class="p">,</span> <span class="s2">"batch search"</span><span class="p">)</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_poll_until_complete</span><span class="p">(</span>
+            <span class="n">job_id</span><span class="p">,</span>
+            <span class="n">poll_interval</span><span class="p">,</span>
+            <span class="n">max_wait</span><span class="p">,</span>
+            <span class="s2">"batch search"</span><span class="p">,</span>
+            <span class="n">requested_group_by</span><span class="o">=</span><span class="n">requested_group_by</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="n">result</span><span class="o">.</span><span class="n">raw_data</span><span class="p">[</span><span class="s2">"aggregate_expression"</span><span class="p">]</span> <span class="o">=</span> <span class="n">aggregate_expression</span>
         <span class="k">return</span> <span class="n">result</span></div>
 
@@ -3113,6 +3297,7 @@
         <span class="n">stranded</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">min_kmer_presence</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
         <span class="n">max_kmer_presence</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100000</span><span class="p">,</span>
+        <span class="n">group_by</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"leiden"</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SearchResult</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Search for multiple gene symbols in a single request.</span>
@@ -3133,6 +3318,11 @@
 <span class="sd">                many cells.  Default ``0``.</span>
 <span class="sd">            max_kmer_presence: Exclude k-mers appearing in more than this</span>
 <span class="sd">                many cells.  Default ``100000``.</span>
+<span class="sd">            group_by: Result dimension. Defaults to ``"leiden"``</span>
+<span class="sd">                (cluster-keyed rows); pass ``"cell_type"`` explicitly for the</span>
+<span class="sd">                legacy view or ``None`` to omit the field.</span>
+<span class="sd">                ``result.grouping["applied"]`` reports the dimension actually</span>
+<span class="sd">                returned.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            :class:`SearchResult`.</span>
@@ -3142,6 +3332,7 @@
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">genes</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">10</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Too many genes (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">genes</span><span class="p">)</span><span class="si">}</span><span class="s2">). Maximum is 10 per request."</span><span class="p">)</span>
 
+        <span class="n">requested_group_by</span> <span class="o">=</span> <span class="n">_normalise_group_by</span><span class="p">(</span><span class="n">group_by</span><span class="p">)</span>
         <span class="n">gene_query</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">genes</span><span class="p">)</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Submitting gene search: </span><span class="si">{</span><span class="n">gene_query</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
@@ -3154,8 +3345,9 @@
             <span class="n">stranded</span><span class="p">,</span>
             <span class="n">min_kmer_presence</span><span class="p">,</span>
             <span class="n">max_kmer_presence</span><span class="p">,</span>
+            <span class="n">group_by</span><span class="o">=</span><span class="n">requested_group_by</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_request</span><span class="p">(</span><span class="s2">"POST"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_endpoint</span><span class="p">(</span><span class="s2">"search"</span><span class="p">),</span> <span class="n">json</span><span class="o">=</span><span class="n">payload</span><span class="p">)</span>
+        <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_submit_search_request</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_endpoint</span><span class="p">(</span><span class="s2">"search"</span><span class="p">),</span> <span class="n">payload</span><span class="p">)</span>
 
         <span class="n">job_id</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"job_id"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">job_id</span><span class="p">:</span>
@@ -3175,6 +3367,7 @@
                     <span class="s2">"aggregate_expression"</span><span class="p">:</span> <span class="n">aggregate_expression</span><span class="p">,</span>
                 <span class="p">},</span>
                 <span class="bp">self</span><span class="p">,</span>
+                <span class="n">requested_group_by</span><span class="o">=</span><span class="n">requested_group_by</span><span class="p">,</span>
             <span class="p">)</span>
 
         <span class="k">if</span> <span class="ow">not</span> <span class="n">wait_for_completion</span><span class="p">:</span>
@@ -3185,9 +3378,16 @@
                     <span class="s2">"aggregate_expression"</span><span class="p">:</span> <span class="n">aggregate_expression</span><span class="p">,</span>
                 <span class="p">},</span>
                 <span class="bp">self</span><span class="p">,</span>
+                <span class="n">requested_group_by</span><span class="o">=</span><span class="n">requested_group_by</span><span class="p">,</span>
             <span class="p">)</span>
 
-        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_poll_until_complete</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="n">poll_interval</span><span class="p">,</span> <span class="n">max_wait</span><span class="p">,</span> <span class="s2">"gene search"</span><span class="p">)</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_poll_until_complete</span><span class="p">(</span>
+            <span class="n">job_id</span><span class="p">,</span>
+            <span class="n">poll_interval</span><span class="p">,</span>
+            <span class="n">max_wait</span><span class="p">,</span>
+            <span class="s2">"gene search"</span><span class="p">,</span>
+            <span class="n">requested_group_by</span><span class="o">=</span><span class="n">requested_group_by</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="n">result</span><span class="o">.</span><span class="n">raw_data</span><span class="p">[</span><span class="s2">"aggregate_expression"</span><span class="p">]</span> <span class="o">=</span> <span class="n">aggregate_expression</span>
         <span class="k">return</span> <span class="n">result</span></div>
 
@@ -3881,6 +4081,7 @@
         <span class="n">poll_interval</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span>
         <span class="n">max_wait</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span>
         <span class="n">strict</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">group_by</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"leiden"</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Search every configured Explorer provider and keep the origin.</span>
 
@@ -3915,6 +4116,12 @@
 <span class="sd">            max_wait: Maximum seconds to wait for all shards.</span>
 <span class="sd">            strict: Raise :class:`MalvaAPIError` if any shard failed, even when</span>
 <span class="sd">                other shards returned rows.</span>
+<span class="sd">            group_by: Result dimension forwarded to the Explorer submit.</span>
+<span class="sd">                Defaults to ``"leiden"`` (cluster-keyed rows). Pass</span>
+<span class="sd">                ``"cell_type"`` explicitly for the legacy view, or ``None`` to</span>
+<span class="sd">                omit the field. A mixed federation (or a provider without the</span>
+<span class="sd">                axis) is reported as a cell-type view with the fallback reason</span>
+<span class="sd">                in ``df.attrs["grouping"]``.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            A pandas DataFrame with one row per provider, sample and cell type.</span>
@@ -3926,6 +4133,7 @@
 <span class="sd">                unknown, any shard failed while ``strict=True``, or the job</span>
 <span class="sd">                timed out (including a zero-shard job that never finishes).</span>
 <span class="sd">        """</span>
+        <span class="n">requested_group_by</span> <span class="o">=</span> <span class="n">_normalise_group_by</span><span class="p">(</span><span class="n">group_by</span><span class="p">)</span>
         <span class="n">requested_ids</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">provider_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">provider_id</span> <span class="ow">in</span> <span class="p">(</span><span class="n">provider_ids</span> <span class="ow">or</span> <span class="p">[])]</span>
         <span class="k">if</span> <span class="n">requested_ids</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_validate_provider_ids</span><span class="p">(</span><span class="n">requested_ids</span><span class="p">)</span>
@@ -3949,13 +4157,19 @@
                     <span class="p">)</span>
 
         <span class="n">payload</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"query"</span><span class="p">:</span> <span class="n">query</span><span class="p">}</span>
+        <span class="k">if</span> <span class="n">requested_group_by</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">payload</span><span class="p">[</span><span class="s2">"group_by"</span><span class="p">]</span> <span class="o">=</span> <span class="n">requested_group_by</span>
         <span class="n">dataset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_default_dataset_id</span><span class="p">(</span><span class="n">dataset_id</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">dataset</span><span class="p">:</span>
             <span class="n">payload</span><span class="p">[</span><span class="s2">"dataset_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset</span>
         <span class="k">if</span> <span class="n">requested_ids</span><span class="p">:</span>
             <span class="n">payload</span><span class="p">[</span><span class="s2">"provider_ids"</span><span class="p">]</span> <span class="o">=</span> <span class="n">requested_ids</span>
 
-        <span class="n">submitted</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_request</span><span class="p">(</span><span class="s2">"POST"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_endpoint</span><span class="p">(</span><span class="s2">"search_federated"</span><span class="p">),</span> <span class="n">json</span><span class="o">=</span><span class="n">payload</span><span class="p">)</span>
+        <span class="n">submitted</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_submit_search_request</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_endpoint</span><span class="p">(</span><span class="s2">"search_federated"</span><span class="p">),</span>
+            <span class="n">payload</span><span class="p">,</span>
+            <span class="n">operation</span><span class="o">=</span><span class="s2">"search_federated"</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="n">job_id</span> <span class="o">=</span> <span class="n">submitted</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"job_id"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">job_id</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">MalvaAPIError</span><span class="p">(</span><span class="s2">"No federated job_id received from Explorer"</span><span class="p">)</span>
@@ -4005,6 +4219,8 @@
         <span class="n">errors</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">shard_errors</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">provider_metadata</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">groupings</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">cluster_annotations</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">_record_error</span><span class="p">(</span><span class="n">shard</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">provider_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">provider_name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">message</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
@@ -4052,17 +4268,33 @@
                 <span class="k">continue</span>
 
             <span class="n">genes</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="n">shard_raw</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"results"</span><span class="p">:</span> <span class="p">{},</span>
+                <span class="s2">"job_id"</span><span class="p">:</span> <span class="n">shard</span><span class="p">[</span><span class="s2">"search_job_id"</span><span class="p">],</span>
+                <span class="s2">"aggregate_expression"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="p">}</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
                 <span class="n">genes</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"genes"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"results"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+                <span class="n">grouping_block</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"grouping"</span><span class="p">)</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">grouping_block</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+                    <span class="n">groupings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">grouping_block</span><span class="p">)</span>
+                    <span class="n">shard_raw</span><span class="p">[</span><span class="s2">"grouping"</span><span class="p">]</span> <span class="o">=</span> <span class="n">grouping_block</span>
+                <span class="k">elif</span> <span class="n">requested_group_by</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">groupings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_fallback_grouping_block</span><span class="p">(</span><span class="n">requested_group_by</span><span class="p">))</span>
+                <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cluster_annotations"</span><span class="p">):</span>
+                    <span class="n">cluster_annotations</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">provider_id</span> <span class="ow">or</span> <span class="n">provider_name</span><span class="p">)]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span>
+                        <span class="s2">"cluster_annotations"</span>
+                    <span class="p">]</span>
+                    <span class="n">shard_raw</span><span class="p">[</span><span class="s2">"cluster_annotations"</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"cluster_annotations"</span><span class="p">]</span>
+            <span class="k">elif</span> <span class="n">requested_group_by</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">groupings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_fallback_grouping_block</span><span class="p">(</span><span class="n">requested_group_by</span><span class="p">))</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">genes</span><span class="p">:</span>
                 <span class="k">continue</span>
+            <span class="n">shard_raw</span><span class="p">[</span><span class="s2">"results"</span><span class="p">]</span> <span class="o">=</span> <span class="n">genes</span>
             <span class="n">result</span> <span class="o">=</span> <span class="n">SearchResult</span><span class="p">(</span>
-                <span class="p">{</span>
-                    <span class="s2">"results"</span><span class="p">:</span> <span class="n">genes</span><span class="p">,</span>
-                    <span class="s2">"job_id"</span><span class="p">:</span> <span class="n">shard</span><span class="p">[</span><span class="s2">"search_job_id"</span><span class="p">],</span>
-                    <span class="s2">"aggregate_expression"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                <span class="p">},</span>
+                <span class="n">shard_raw</span><span class="p">,</span>
                 <span class="bp">self</span><span class="p">,</span>
+                <span class="n">requested_group_by</span><span class="o">=</span><span class="n">requested_group_by</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="n">frame</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">frame</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
@@ -4104,6 +4336,15 @@
             <span class="s2">"errors"</span><span class="p">:</span> <span class="n">errors</span><span class="p">,</span>
             <span class="s2">"shard_errors"</span><span class="p">:</span> <span class="n">shard_errors</span><span class="p">,</span>
         <span class="p">}</span>
+        <span class="k">if</span> <span class="n">requested_group_by</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">merged_grouping</span> <span class="o">=</span> <span class="n">_merge_federated_grouping</span><span class="p">(</span><span class="n">groupings</span><span class="p">)</span>
+            <span class="n">attrs</span><span class="p">[</span><span class="s2">"grouping"</span><span class="p">]</span> <span class="o">=</span> <span class="n">merged_grouping</span> <span class="ow">or</span> <span class="n">_fallback_grouping_block</span><span class="p">(</span><span class="n">requested_group_by</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">groupings</span><span class="p">:</span>
+            <span class="n">merged_grouping</span> <span class="o">=</span> <span class="n">_merge_federated_grouping</span><span class="p">(</span><span class="n">groupings</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">merged_grouping</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">attrs</span><span class="p">[</span><span class="s2">"grouping"</span><span class="p">]</span> <span class="o">=</span> <span class="n">merged_grouping</span>
+        <span class="k">if</span> <span class="n">cluster_annotations</span><span class="p">:</span>
+            <span class="n">attrs</span><span class="p">[</span><span class="s2">"cluster_annotations"</span><span class="p">]</span> <span class="o">=</span> <span class="n">cluster_annotations</span>
 
         <span class="k">if</span> <span class="ow">not</span> <span class="n">frames</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">errors</span><span class="p">:</span>
@@ -4129,6 +4370,7 @@
         <span class="n">window_size</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">threshold</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">stranded</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">group_by</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"leiden"</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Submit search without waiting for completion</span>
@@ -4139,6 +4381,9 @@
 <span class="sd">            window_size: Sliding window size in k-mers</span>
 <span class="sd">            threshold: Match threshold between 0.0 and 1.0</span>
 <span class="sd">            stranded: If True, restrict search to the forward strand only</span>
+<span class="sd">            group_by: Result dimension requested from the server. Defaults to</span>
+<span class="sd">                ``"leiden"``; pass ``"cell_type"`` explicitly or ``None`` to</span>
+<span class="sd">                omit the field.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            Job ID for tracking</span>
@@ -4147,6 +4392,7 @@
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"window_size must be a positive integer"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">threshold</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">threshold</span> <span class="o">&lt;=</span> <span class="mf">1.0</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"threshold must be between 0.0 and 1.0"</span><span class="p">)</span>
+        <span class="n">requested_group_by</span> <span class="o">=</span> <span class="n">_normalise_group_by</span><span class="p">(</span><span class="n">group_by</span><span class="p">)</span>
 
         <span class="kn">from</span><span class="w"> </span><span class="nn">malva_client.storage</span><span class="w"> </span><span class="kn">import</span> <span class="n">save_job_status</span><span class="p">,</span> <span class="n">save_search</span>
 
@@ -4161,10 +4407,12 @@
             <span class="n">data</span><span class="p">[</span><span class="s2">"threshold"</span><span class="p">]</span> <span class="o">=</span> <span class="n">threshold</span>
         <span class="k">if</span> <span class="n">stranded</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">data</span><span class="p">[</span><span class="s2">"stranded"</span><span class="p">]</span> <span class="o">=</span> <span class="n">stranded</span>
+        <span class="k">if</span> <span class="n">requested_group_by</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">data</span><span class="p">[</span><span class="s2">"group_by"</span><span class="p">]</span> <span class="o">=</span> <span class="n">requested_group_by</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dataset_id</span><span class="p">:</span>
             <span class="n">data</span><span class="p">[</span><span class="s2">"dataset_id"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dataset_id</span>
 
-        <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_request</span><span class="p">(</span><span class="s2">"POST"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_endpoint</span><span class="p">(</span><span class="s2">"search"</span><span class="p">),</span> <span class="n">json</span><span class="o">=</span><span class="n">data</span><span class="p">)</span>
+        <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_submit_search_request</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_endpoint</span><span class="p">(</span><span class="s2">"search"</span><span class="p">),</span> <span class="n">data</span><span class="p">)</span>
         <span class="n">job_id</span> <span class="o">=</span> <span class="n">response</span><span class="p">[</span><span class="s2">"job_id"</span><span class="p">]</span>
 
         <span class="c1"># Save to local storage</span>
@@ -5783,7 +6031,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=21db0d57"></script>
+</div><script src="../../_static/documentation_options.js?v=7e54ce6f"></script>
     <script src="../../_static/doctools.js?v=9a2dae69"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
