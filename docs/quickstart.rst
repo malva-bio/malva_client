@@ -84,11 +84,17 @@ Search by gene symbol and inspect the aggregate expression table:
    df = result.df
    print(df.head())
    print(df.columns.tolist())
+   print(result.grouping["applied"])   # "leiden" or "cell_type"
 
-The default search result is aggregated by sample and cell type. Common columns
-include ``sample_id``, ``cell_type``, ``gene_sequence``, ``rel``, ``exp``,
-``pct``, ``raw_kmers``, and ``cell_count``. These expression columns match
-the Expression Explorer display modes.
+By default the client asks for Leiden grouping (``group_by="leiden"``). Rows
+are keyed by sample and cluster with a ``cluster_id`` column, and ``cell_type``
+is resolved from the cluster annotations. Common columns include ``sample_id``,
+``cluster_id``, ``cell_type``, ``gene_sequence``, ``rel``, ``exp``, ``pct``,
+``raw_kmers``, and ``cell_count``. These expression columns match the
+Expression Explorer display modes. If the server cannot apply the Leiden axis
+(for example an older deployment or a dataset without clusters), the result
+falls back to the sample × cell-type rows and ``result.grouping["applied"]``
+reports ``"cell_type"``.
 
 Federated search
 ^^^^^^^^^^^^^^^^
@@ -112,6 +118,51 @@ Every result, including an empty successful search, exposes provenance in
 and ``shard_errors``. Failed shards emit a warning and are listed in
 ``attrs["errors"]`` instead of being silently dropped. Pass ``strict=True`` to
 raise ``MalvaAPIError`` when any shard fails.
+
+Leiden grouping
+^^^^^^^^^^^^^^^
+
+``search``, ``search_genes``, ``search_sequences``, ``search_federated`` and
+``submit_search`` accept ``group_by`` and default to ``"leiden"``: rows are
+keyed by ``(sample_id, cluster_id)`` plus the per-cluster annotations.
+
+.. code-block:: python
+
+   result = client.search("FOXP3")
+   print(result.grouping["applied"])          # "leiden" or "cell_type"
+   print(result.cluster_annotations.head())   # sample/cluster -> cell type
+
+The default is safe on older deployments and on data without a Leiden axis.
+The server answers with the legacy cell-type view and ``result.grouping``
+reports the fallback:
+
+.. code-block:: python
+
+   grouping = result.grouping
+   if grouping["applied"] == "leiden":
+       frame = result.df            # cluster-keyed rows, with cluster_id
+       labels = result.cluster_annotations
+   else:
+       frame = result.df            # the usual cell-type view
+       print(grouping["fallback_reason"])   # e.g. "axis_unavailable"
+
+Always branch on ``grouping["applied"]``: it is the authoritative statement of
+which dimension the frame actually carries. ``grouping["requested"]`` is the
+dimension the client asked for, ``grouping["annotation"]`` reports the
+annotation version/method when Leiden was applied, and ``grouping["axes"]``
+lists the axes the response supports. A request can still opt into the legacy
+payload explicitly: ``group_by="cell_type"`` sends ``"cell_type"``, while
+``group_by=None`` omits the field entirely, exactly like a pre-0.10 client.
+Invalid values raise ``ValueError`` before submission. Old clients that omit
+``group_by`` continue to receive the server's legacy cell-type default.
+
+Servers that predate the axis either ignore ``group_by`` (reported as
+``fallback_reason="axis_unavailable"``) or reject it as an unknown field; the
+client retries once without the field and remembers that outcome per client.
+For federated searches the aggregate block is in ``df.attrs["grouping"]`` and
+the per-provider annotation maps are in ``df.attrs["cluster_annotations"]``.
+A federation where only some providers applied Leiden reports
+``fallback_reason="mixed_federation"``. ``retrieve_cells`` is unchanged.
 
 Study discovery
 ^^^^^^^^^^^^^^^
@@ -190,11 +241,12 @@ The older ``enrich_with_metadata()`` name still works and is an alias.
 Convert search results to AnnData
 ---------------------------------
 
-Use ``to_anndata()`` to get a standard in-memory AnnData object. The layout is
-fixed and easy to remember: observations are unique ``sample_id`` ×
-``cell_type`` pairs, variables are genes, and ``X`` is a sparse float32 matrix
-of relative expression. Sample and cell-type metadata are in ``obs`` and
-provenance is in ``uns["malva"]``:
+Use ``to_anndata()`` to get a standard in-memory AnnData object. When Leiden
+grouping was applied, observations are unique ``sample_id`` × ``cluster_id``
+pairs with ``cluster_id`` and ``cell_type`` in ``obs``; legacy cell-type
+results keep unique ``sample_id`` × ``cell_type`` observations. Variables are
+genes and ``X`` is a sparse float32 matrix of relative expression. Sample
+metadata is in ``obs`` and provenance is in ``uns["malva"]``:
 
 .. code-block:: python
 
@@ -207,8 +259,9 @@ provenance is in ``uns["malva"]``:
 Expression Columns
 ------------------
 
-Aggregate search results use one row per ``sample_id`` × ``cell_type`` × query.
-The main expression columns are:
+Aggregate search results use one row per ``sample_id`` × grouping × query:
+``cluster_id`` when Leiden grouping was applied, or ``cell_type`` for the
+legacy fallback view. The main expression columns are:
 
 ``rel``
    Relative normalized expression used by the default Explorer view.
@@ -217,14 +270,14 @@ The main expression columns are:
    Raw aggregate expression value from the search result payload.
 
 ``pct``
-   Percent of cells positive for the query in that sample × cell-type group.
+   Percent of cells positive for the query in that sample × group.
    Divide by 100 to obtain fraction expressing.
 
 ``raw_kmers``
    Mean raw k-mer hit count per expressing cell, without normalization.
 
 ``cell_count``
-   Number of positive cells in that sample × cell-type group.
+   Number of positive cells in that sample × group.
 
 Per-cell retrieval is different: ``retrieve_cells()`` returns positive cells,
 and its ``value`` column contains raw per-cell expression/k-mer counts when the
@@ -625,6 +678,10 @@ The same basic search workflow is available from the terminal:
    malva_client search "BRCA1" --output results.csv --format csv
    malva_client search "ATCGATCGATCGATCGATCGATCG" --output sequence_results.json --format json
    malva_client quota
+
+CLI searches also request Leiden grouping by default. Pass
+``--group-by cell_type`` for the explicit legacy view or ``--group-by omit`` to
+send no ``group_by`` field at all.
 
 Next Steps
 ----------

@@ -53,6 +53,13 @@ def main(ctx, config, server, token, no_ssl_verify):
 )
 @click.option("--threshold", "-t", type=float, default=None, help="Match threshold (0.0-1.0)")
 @click.option("--stranded", is_flag=True, default=False, help="Restrict to single-strand search")
+@click.option(
+    "--group-by",
+    type=click.Choice(["leiden", "cell_type", "omit"]),
+    default="leiden",
+    show_default=True,
+    help="Aggregation axis; 'omit' sends no group_by field for legacy servers",
+)
 @click.pass_context
 def search(
     ctx,
@@ -65,6 +72,7 @@ def search(
     window_size,
     threshold,
     stranded,
+    group_by,
 ):
     """Search genomic datasets."""
     config = ctx.obj["config"]
@@ -78,7 +86,7 @@ def search(
 
         console.print(f"Searching for: [bold]{query}[/bold]")
 
-        search_kwargs = {}
+        search_kwargs = {"group_by": None if group_by == "omit" else group_by}
         if window_size is not None:
             search_kwargs["window_size"] = window_size
         if threshold is not None:

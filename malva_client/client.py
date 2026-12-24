@@ -141,32 +141,126 @@ _ENDPOINT_PATHS = {
 
 _ENDPOINT_STYLES = {"auto", "canonical", "legacy"}
 
+# Result grouping axes understood by the server. `None` means "omit the field"
+# and keeps the historical (sample, cell_type) payload byte-identical.
+_GROUP_BY_AXES = ("cell_type", "leiden")
+
+
+def _validate_group_by(group_by) -> str:
+    """Return a normalised ``group_by`` value or raise ``ValueError``."""
+    axis = str(group_by).strip().lower()
+    if axis not in _GROUP_BY_AXES:
+        raise ValueError("group_by must be 'cell_type' or 'leiden' (or None to omit it)")
+    return axis
+
+
+def _normalise_group_by(group_by) -> Optional[str]:
+    """Validate ``group_by``; ``None`` keeps the legacy request (omitted field)."""
+    if group_by is None:
+        return None
+    return _validate_group_by(group_by)
+
+
+def _is_group_by_validation_error(exc: Exception) -> bool:
+    """Whether a server error looks like a rejected ``group_by`` field/value."""
+    message = str(exc).lower()
+    if "group_by" not in message:
+        return False
+    return any(
+        marker in message
+        for marker in (
+            "extra",
+            "unexpected",
+            "unknown",
+            "not permitted",
+            "not supported",
+            "unsupported",
+            "validation",
+            "invalid",
+            "422",
+            "400",
+        )
+    )
+
+
+def _fallback_grouping_block(requested: Optional[str]) -> Dict[str, Any]:
+    """A legacy cell-type grouping block for a server without the Leiden axis."""
+    axis = "leiden" if requested == "leiden" else "cell_type"
+    return {
+        "requested": axis,
+        "applied": "cell_type",
+        "axes": ["cell_type"],
+        "annotation": None,
+        "fallback_reason": "axis_unavailable" if axis == "leiden" else None,
+    }
+
+
+def _merge_federated_grouping(blocks: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Collapse per-shard ``grouping`` blocks into one federation-level view.
+
+    A federation is only truly Leiden-grouped when every contributing shard
+    applied the axis; one fallback shard means the merged frame is the usual
+    cell-type view (with a ``mixed_federation`` reason), never a frame with
+    silently dropped rows.
+    """
+    blocks = [block for block in blocks if isinstance(block, dict)]
+    if not blocks:
+        return None
+    requested = (
+        "leiden"
+        if any(str(block.get("requested")) == "leiden" for block in blocks)
+        else "cell_type"
+    )
+    leiden = [block for block in blocks if str(block.get("applied")) == "leiden"]
+    applied = "cell_type"
+    reason = None
+    if requested == "leiden":
+        if leiden and len(leiden) == len(blocks):
+            applied = "leiden"
+        elif leiden:
+            reason = "mixed_federation"
+        else:
+            reason = blocks[0].get("fallback_reason") or "axis_unavailable"
+    axes = ["cell_type", "leiden"] if applied == "leiden" else ["cell_type"]
+    return {
+        "requested": requested,
+        "applied": applied,
+        "axes": axes,
+        "annotation": leiden[0].get("annotation") if leiden else None,
+        "fallback_reason": reason,
+    }
+
 
 def _expr_data_from_columnar(expr_col: dict) -> dict:
     """Reconstruct row-major expression_data from compact_v2 columnar format."""
     si = expr_col.get("si", [])
     n = len(si)
     if n == 0:
-        return {
+        out = {
             "data": [],
             "samples": expr_col.get("samples", []),
             "cell_types": expr_col.get("cell_types", []),
             "columns": expr_col.get("columns", []),
             "celltype_sample_counts": expr_col.get("celltype_sample_counts", {}),
         }
-    ci = expr_col.get("ci", [])
-    v0 = expr_col.get("v0", [])
-    v1 = expr_col.get("v1", [])
-    v2 = expr_col.get("v2", [])
-    v3 = expr_col.get("v3", [])
-    v4 = expr_col.get("v4", [])
-    return {
-        "data": [[si[j], ci[j], v0[j], v1[j], v2[j], v3[j], v4[j]] for j in range(n)],
-        "samples": expr_col.get("samples", []),
-        "cell_types": expr_col.get("cell_types", []),
-        "columns": expr_col.get("columns", []),
-        "celltype_sample_counts": expr_col.get("celltype_sample_counts", {}),
-    }
+    else:
+        ci = expr_col.get("ci", [])
+        v0 = expr_col.get("v0", [])
+        v1 = expr_col.get("v1", [])
+        v2 = expr_col.get("v2", [])
+        v3 = expr_col.get("v3", [])
+        v4 = expr_col.get("v4", [])
+        out = {
+            "data": [[si[j], ci[j], v0[j], v1[j], v2[j], v3[j], v4[j]] for j in range(n)],
+            "samples": expr_col.get("samples", []),
+            "cell_types": expr_col.get("cell_types", []),
+            "columns": expr_col.get("columns", []),
+            "celltype_sample_counts": expr_col.get("celltype_sample_counts", {}),
+        }
+    for key in ("clusters", "group_axis"):
+        if key in expr_col:
+            out[key] = expr_col[key]
+    return out
 
 
 def _looks_like_raw_counts(X, sample_size: int = 10000) -> bool:
@@ -566,6 +660,9 @@ class MalvaClient:
         # call to one of them skips the compact request, so an older deployment
         # pays the compatibility probe only once per client.
         self._cell_stream_legacy_urls: Set[str] = set()
+        # (base_url, operation) pairs whose server rejected ``group_by`` as an
+        # unknown field (a pre-Leiden deployment configured to forbid extras).
+        self._group_by_fallback_keys: Set[Tuple[str, str]] = set()
 
         self.session = requests.Session()
         self.session.verify = verify_ssl
@@ -863,6 +960,7 @@ class MalvaClient:
         max_kmer_presence: int,
         window_size: Optional[int] = None,
         threshold: Optional[float] = None,
+        group_by: Optional[str] = "leiden",
     ) -> dict:
         """Build the POST /search payload with correctly mapped parameters.
 
@@ -870,6 +968,9 @@ class MalvaClient:
         the HTTP level) to avoid holding a long-lived connection that would
         hit nginx proxy_read_timeout on slow queries.  The client-level
         wait_for_completion flag is handled by polling after submission.
+
+        ``group_by`` defaults to ``"leiden"``. Passing ``None`` omits the field
+        entirely, keeping the legacy (sample, cell_type) payload byte-identical.
         """
         payload = {
             "query": query,
@@ -893,9 +994,50 @@ class MalvaClient:
             if not 0.0 <= threshold <= 1.0:
                 raise ValueError("threshold must be between 0.0 and 1.0")
             payload["threshold"] = threshold
+        if group_by is not None:
+            payload["group_by"] = _validate_group_by(group_by)
         if self.dataset_id:
             payload["dataset_id"] = self.dataset_id
         return payload
+
+    def _submit_search_request(
+        self,
+        endpoint: str,
+        payload: Dict[str, Any],
+        *,
+        operation: str = "search",
+    ) -> Dict[str, Any]:
+        """POST a search payload, retrying once without ``group_by`` if needed.
+
+        Servers that predate the Leiden axis either ignore ``group_by`` (and
+        return a legacy response lacking a grouping block) or reject it as an
+        unknown field. In the latter case the request is retried without the
+        field and the outcome is remembered per base URL and operation, so a
+        defaulted Leiden request never breaks an older deployment.
+        """
+        body = dict(payload)
+        cache = getattr(self, "_group_by_fallback_keys", None)
+        if cache is None:
+            cache = set()
+            self._group_by_fallback_keys = cache
+        fallback_key = (str(getattr(self, "base_url", "")), operation)
+        if fallback_key in cache:
+            body.pop("group_by", None)
+        try:
+            return self._request("POST", endpoint, json=body)
+        except MalvaAPIError as exc:
+            if "group_by" not in body or not _is_group_by_validation_error(exc):
+                raise
+            logger.debug(
+                "Server rejected group_by for %s; retrying without the field: %s",
+                operation,
+                exc,
+            )
+            retry_body = dict(body)
+            retry_body.pop("group_by", None)
+            response = self._request("POST", endpoint, json=retry_body)
+            cache.add(fallback_key)
+            return response
 
     def _get_job_status_lightweight(self, job_id: str) -> Dict[str, Any]:
         """Fetch job status without forcing the server to return result data."""
@@ -920,7 +1062,12 @@ class MalvaClient:
         return max_delay
 
     def _poll_until_complete(
-        self, job_id: str, poll_interval: int, max_wait: int, context: str = "search"
+        self,
+        job_id: str,
+        poll_interval: int,
+        max_wait: int,
+        context: str = "search",
+        requested_group_by: Optional[str] = None,
     ) -> SearchResult:
         """Poll GET /search/<job_id> until completed, return lazy SearchResult."""
         start_time = time.time()
@@ -931,7 +1078,11 @@ class MalvaClient:
                 logger.info(f"{context} status: {status}")
                 if status == "completed":
                     logger.info(f"{context} completed: {job_id}")
-                    return SearchResult({"job_id": job_id, "status": "completed"}, self)
+                    return SearchResult(
+                        {"job_id": job_id, "status": "completed"},
+                        self,
+                        requested_group_by=requested_group_by,
+                    )
                 elif status == "error":
                     raise MalvaAPIError(f"{context} failed: {resp.get('error', 'unknown')}")
             except MalvaAPIError as e:
@@ -956,6 +1107,7 @@ class MalvaClient:
         max_kmer_presence: int = 100000,
         window_size: Optional[int] = None,
         threshold: Optional[float] = None,
+        group_by: Optional[str] = "leiden",
     ) -> SearchResult:
         """
         Search by gene name, natural-language description, or DNA sequence.
@@ -992,6 +1144,13 @@ class MalvaClient:
                 uses its default.
             threshold: Match threshold between 0.0 and 1.0. If omitted, the
                 server uses its default.
+            group_by: Result dimension requested from the server. Defaults to
+                ``"leiden"`` (cluster-keyed rows plus ``cluster_annotations``).
+                Pass ``"cell_type"`` to ask explicitly for the legacy view, or
+                ``None`` to omit the field entirely for an older payload.
+                Inspect ``result.grouping["applied"]`` to see which dimension
+                the server actually returned; a server without the axis (or an
+                older deployment) falls back to ``"cell_type"``.
 
         Returns:
             :class:`SearchResult` with per-(sample, cell-type) expression
@@ -1007,6 +1166,7 @@ class MalvaClient:
                                     stranded=False,
                                     max_kmer_presence=50000)
         """
+        requested_group_by = _normalise_group_by(group_by)
         payload = self._build_search_payload(
             query,
             wait_for_completion,
@@ -1018,8 +1178,9 @@ class MalvaClient:
             max_kmer_presence,
             window_size,
             threshold,
+            requested_group_by,
         )
-        response = self._request("POST", self._endpoint("search"), json=payload)
+        response = self._submit_search_request(self._endpoint("search"), payload)
 
         job_id = response.get("job_id")
         if not job_id:
@@ -1039,6 +1200,7 @@ class MalvaClient:
                     "aggregate_expression": aggregate_expression,
                 },
                 self,
+                requested_group_by=requested_group_by,
             )
 
         if not wait_for_completion:
@@ -1049,9 +1211,16 @@ class MalvaClient:
                     "aggregate_expression": aggregate_expression,
                 },
                 self,
+                requested_group_by=requested_group_by,
             )
 
-        result = self._poll_until_complete(job_id, poll_interval, max_wait, "search")
+        result = self._poll_until_complete(
+            job_id,
+            poll_interval,
+            max_wait,
+            "search",
+            requested_group_by=requested_group_by,
+        )
         result.raw_data["aggregate_expression"] = aggregate_expression
         return result
 
@@ -2646,6 +2815,7 @@ class MalvaClient:
         stranded: Optional[bool] = None,
         min_kmer_presence: int = 0,
         max_kmer_presence: int = 100000,
+        group_by: Optional[str] = "leiden",
     ) -> SearchResult:
         """
         Search for one or more DNA sequences.
@@ -2678,9 +2848,12 @@ class MalvaClient:
                 many cells.  Default ``0`` (no lower filter).
             max_kmer_presence: Exclude k-mers that appear in more than this
                 many cells.  Default ``100000``.
+            group_by: Result dimension requested from the server. Defaults to
+                ``"leiden"``; pass ``"cell_type"`` explicitly for the legacy
+                view or ``None`` to omit the field.
 
         Returns:
-            :class:`SearchResult` with per-(sample, cell-type) aggregates.
+            :class:`SearchResult` with per-(sample, grouping) aggregates.
 
         Examples::
 
@@ -2698,6 +2871,7 @@ class MalvaClient:
                                               stranded=False,
                                               max_kmer_presence=50000)
         """
+        requested_group_by = _normalise_group_by(group_by)
         valid_nucleotides = set("ATGCUN")
 
         # ── Single sequence ────────────────────────────────────────────────
@@ -2720,6 +2894,7 @@ class MalvaClient:
                 stranded=stranded,
                 min_kmer_presence=min_kmer_presence,
                 max_kmer_presence=max_kmer_presence,
+                group_by=requested_group_by,
             )
 
         # ── Batch (list of sequences) ──────────────────────────────────────
@@ -2759,6 +2934,7 @@ class MalvaClient:
             stranded,
             min_kmer_presence,
             max_kmer_presence,
+            group_by=requested_group_by,
         )
         payload["fasta_sequences"] = fasta_content
 
@@ -2766,7 +2942,7 @@ class MalvaClient:
             f"Submitting batch search: {len(sequences)} sequences, {total_nt:,} total nucleotides"
         )
 
-        response = self._request("POST", self._endpoint("search"), json=payload)
+        response = self._submit_search_request(self._endpoint("search"), payload)
 
         job_id = response.get("job_id")
         if not job_id:
@@ -2786,6 +2962,7 @@ class MalvaClient:
                     "aggregate_expression": aggregate_expression,
                 },
                 self,
+                requested_group_by=requested_group_by,
             )
 
         if not wait_for_completion:
@@ -2796,9 +2973,16 @@ class MalvaClient:
                     "aggregate_expression": aggregate_expression,
                 },
                 self,
+                requested_group_by=requested_group_by,
             )
 
-        result = self._poll_until_complete(job_id, poll_interval, max_wait, "batch search")
+        result = self._poll_until_complete(
+            job_id,
+            poll_interval,
+            max_wait,
+            "batch search",
+            requested_group_by=requested_group_by,
+        )
         result.raw_data["aggregate_expression"] = aggregate_expression
         return result
 
@@ -2812,6 +2996,7 @@ class MalvaClient:
         stranded: Optional[bool] = None,
         min_kmer_presence: int = 0,
         max_kmer_presence: int = 100000,
+        group_by: Optional[str] = "leiden",
     ) -> SearchResult:
         """
         Search for multiple gene symbols in a single request.
@@ -2832,6 +3017,11 @@ class MalvaClient:
                 many cells.  Default ``0``.
             max_kmer_presence: Exclude k-mers appearing in more than this
                 many cells.  Default ``100000``.
+            group_by: Result dimension. Defaults to ``"leiden"``
+                (cluster-keyed rows); pass ``"cell_type"`` explicitly for the
+                legacy view or ``None`` to omit the field.
+                ``result.grouping["applied"]`` reports the dimension actually
+                returned.
 
         Returns:
             :class:`SearchResult`.
@@ -2841,6 +3031,7 @@ class MalvaClient:
         if len(genes) > 10:
             raise ValueError(f"Too many genes ({len(genes)}). Maximum is 10 per request.")
 
+        requested_group_by = _normalise_group_by(group_by)
         gene_query = ", ".join(genes)
         logger.info(f"Submitting gene search: {gene_query}")
 
@@ -2853,8 +3044,9 @@ class MalvaClient:
             stranded,
             min_kmer_presence,
             max_kmer_presence,
+            group_by=requested_group_by,
         )
-        response = self._request("POST", self._endpoint("search"), json=payload)
+        response = self._submit_search_request(self._endpoint("search"), payload)
 
         job_id = response.get("job_id")
         if not job_id:
@@ -2874,6 +3066,7 @@ class MalvaClient:
                     "aggregate_expression": aggregate_expression,
                 },
                 self,
+                requested_group_by=requested_group_by,
             )
 
         if not wait_for_completion:
@@ -2884,9 +3077,16 @@ class MalvaClient:
                     "aggregate_expression": aggregate_expression,
                 },
                 self,
+                requested_group_by=requested_group_by,
             )
 
-        result = self._poll_until_complete(job_id, poll_interval, max_wait, "gene search")
+        result = self._poll_until_complete(
+            job_id,
+            poll_interval,
+            max_wait,
+            "gene search",
+            requested_group_by=requested_group_by,
+        )
         result.raw_data["aggregate_expression"] = aggregate_expression
         return result
 
@@ -3550,6 +3750,7 @@ class MalvaClient:
         poll_interval: int = 2,
         max_wait: int = 300,
         strict: bool = False,
+        group_by: Optional[str] = "leiden",
     ) -> pd.DataFrame:
         """Search every configured Explorer provider and keep the origin.
 
@@ -3584,6 +3785,12 @@ class MalvaClient:
             max_wait: Maximum seconds to wait for all shards.
             strict: Raise :class:`MalvaAPIError` if any shard failed, even when
                 other shards returned rows.
+            group_by: Result dimension forwarded to the Explorer submit.
+                Defaults to ``"leiden"`` (cluster-keyed rows). Pass
+                ``"cell_type"`` explicitly for the legacy view, or ``None`` to
+                omit the field. A mixed federation (or a provider without the
+                axis) is reported as a cell-type view with the fallback reason
+                in ``df.attrs["grouping"]``.
 
         Returns:
             A pandas DataFrame with one row per provider, sample and cell type.
@@ -3595,6 +3802,7 @@ class MalvaClient:
                 unknown, any shard failed while ``strict=True``, or the job
                 timed out (including a zero-shard job that never finishes).
         """
+        requested_group_by = _normalise_group_by(group_by)
         requested_ids = [str(provider_id) for provider_id in (provider_ids or [])]
         if requested_ids:
             self._validate_provider_ids(requested_ids)
@@ -3618,13 +3826,19 @@ class MalvaClient:
                     )
 
         payload: Dict[str, Any] = {"query": query}
+        if requested_group_by is not None:
+            payload["group_by"] = requested_group_by
         dataset = self._default_dataset_id(dataset_id)
         if dataset:
             payload["dataset_id"] = dataset
         if requested_ids:
             payload["provider_ids"] = requested_ids
 
-        submitted = self._request("POST", self._endpoint("search_federated"), json=payload)
+        submitted = self._submit_search_request(
+            self._endpoint("search_federated"),
+            payload,
+            operation="search_federated",
+        )
         job_id = submitted.get("job_id")
         if not job_id:
             raise MalvaAPIError("No federated job_id received from Explorer")
@@ -3674,6 +3888,8 @@ class MalvaClient:
         errors: List[str] = []
         shard_errors: List[Dict[str, Any]] = []
         provider_metadata: List[Dict[str, Any]] = []
+        groupings: List[Dict[str, Any]] = []
+        cluster_annotations: Dict[str, Any] = {}
 
         def _record_error(shard: Dict[str, Any], provider_name: str, message: str) -> None:
             errors.append(f"{provider_name}: {message}")
@@ -3721,17 +3937,33 @@ class MalvaClient:
                 continue
 
             genes = {}
+            shard_raw: Dict[str, Any] = {
+                "results": {},
+                "job_id": shard["search_job_id"],
+                "aggregate_expression": True,
+            }
             if isinstance(data, dict):
                 genes = data.get("genes") or data.get("results") or {}
+                grouping_block = data.get("grouping")
+                if isinstance(grouping_block, dict):
+                    groupings.append(grouping_block)
+                    shard_raw["grouping"] = grouping_block
+                elif requested_group_by is not None:
+                    groupings.append(_fallback_grouping_block(requested_group_by))
+                if data.get("cluster_annotations"):
+                    cluster_annotations[str(provider_id or provider_name)] = data[
+                        "cluster_annotations"
+                    ]
+                    shard_raw["cluster_annotations"] = data["cluster_annotations"]
+            elif requested_group_by is not None:
+                groupings.append(_fallback_grouping_block(requested_group_by))
             if not genes:
                 continue
+            shard_raw["results"] = genes
             result = SearchResult(
-                {
-                    "results": genes,
-                    "job_id": shard["search_job_id"],
-                    "aggregate_expression": True,
-                },
+                shard_raw,
                 self,
+                requested_group_by=requested_group_by,
             )
             frame = result.df.copy()
             if frame.empty:
@@ -3773,6 +4005,15 @@ class MalvaClient:
             "errors": errors,
             "shard_errors": shard_errors,
         }
+        if requested_group_by is not None:
+            merged_grouping = _merge_federated_grouping(groupings)
+            attrs["grouping"] = merged_grouping or _fallback_grouping_block(requested_group_by)
+        elif groupings:
+            merged_grouping = _merge_federated_grouping(groupings)
+            if merged_grouping is not None:
+                attrs["grouping"] = merged_grouping
+        if cluster_annotations:
+            attrs["cluster_annotations"] = cluster_annotations
 
         if not frames:
             if errors:
@@ -3795,6 +4036,7 @@ class MalvaClient:
         window_size: Optional[int] = None,
         threshold: Optional[float] = None,
         stranded: Optional[bool] = None,
+        group_by: Optional[str] = "leiden",
     ) -> str:
         """
         Submit search without waiting for completion
@@ -3805,6 +4047,9 @@ class MalvaClient:
             window_size: Sliding window size in k-mers
             threshold: Match threshold between 0.0 and 1.0
             stranded: If True, restrict search to the forward strand only
+            group_by: Result dimension requested from the server. Defaults to
+                ``"leiden"``; pass ``"cell_type"`` explicitly or ``None`` to
+                omit the field.
 
         Returns:
             Job ID for tracking
@@ -3813,6 +4058,7 @@ class MalvaClient:
             raise ValueError("window_size must be a positive integer")
         if threshold is not None and not (0.0 <= threshold <= 1.0):
             raise ValueError("threshold must be between 0.0 and 1.0")
+        requested_group_by = _normalise_group_by(group_by)
 
         from malva_client.storage import save_job_status, save_search
 
@@ -3827,10 +4073,12 @@ class MalvaClient:
             data["threshold"] = threshold
         if stranded is not None:
             data["stranded"] = stranded
+        if requested_group_by is not None:
+            data["group_by"] = requested_group_by
         if self.dataset_id:
             data["dataset_id"] = self.dataset_id
 
-        response = self._request("POST", self._endpoint("search"), json=data)
+        response = self._submit_search_request(self._endpoint("search"), data)
         job_id = response["job_id"]
 
         # Save to local storage
