@@ -28,6 +28,9 @@ CANONICAL_TEMPLATES = {
     "publications_search": "/api/metadata/publications/search",
     "study_columns": "/api/metadata/study-columns",
     "metadata_datasets": "/api/metadata/datasets",
+    "groups": "/api/groups",
+    "group": "/api/groups/grp-1",
+    "group_cell_ids": "/api/groups/grp-1/cell-ids",
     "overview": "/api/metadata/overview",
     "available_filters": "/api/metadata/available-filters",
     "filter_values": "/api/metadata/filters/organ/values",
@@ -66,6 +69,9 @@ LEGACY_TEMPLATES = {
     "publications_search": "/api/metadata/publications/search",
     "study_columns": "/api/metadata/study-columns",
     "metadata_datasets": "/api/metadata/datasets",
+    "groups": "/api/groups",
+    "group": "/api/groups/grp-1",
+    "group_cell_ids": "/api/groups/grp-1/cell-ids",
     "overview": "/samples/api/overview",
     "available_filters": "/samples/api/filters",
     "filter_values": "/samples/api/filters/organ/values",
@@ -99,6 +105,7 @@ TEMPLATE_VALUES = {
     "column": "organ",
     "dataset_id": "ds-1",
     "study_name": "study-a",
+    "group_id": "grp-1",
     "token": "token-1",
 }
 

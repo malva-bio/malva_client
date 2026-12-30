@@ -276,29 +276,84 @@ def test_filter_values_normalise_float_years():
 
 
 @responses.activate
-def test_search_samples_publication_filter():
+def test_search_samples_publication_filters_forwarded_to_server():
     client = _client()
-    responses.add(
-        responses.GET,
-        f"{BASE}/api/metadata/datasets",
-        json={"available": True, "datasets": DATASETS},
+    seen: list[dict[str, list[str]]] = []
+
+    def callback(request):
+        query = parse_qs(urlparse(request.url).query)
+        seen.append(query)
+        if query.get("journal") == ["Missing Journal"]:
+            return 200, {}, json.dumps({"samples": [], "has_more": False})
+        return (
+            200,
+            {},
+            json.dumps(
+                {
+                    "samples": [
+                        {
+                            "sample_id": 1001,
+                            "disease": "melanoma",
+                            "journal": "Nature",
+                            "year": 2023,
+                        }
+                    ],
+                    "has_more": False,
+                }
+            ),
+        )
+
+    responses.add_callback(responses.GET, f"{BASE}/samples/api/search", callback=callback)
+    empty = client.search_samples(journal="Missing Journal")
+    assert empty.empty
+    assert seen[0]["journal"] == ["Missing Journal"]
+
+    frame = client.search_samples(
+        query="x",
+        disease="melanoma",
+        journal="Nature",
+        publication_year=2023,
+        year_from=2020,
+        year_to=2024,
+        publication_doi="10.1/x",
     )
-    responses.add(
-        responses.POST,
-        f"{BASE}/api/sample-metadata",
-        json={
-            "metadata": {
-                "1001": {"disease": "melanoma", "organ": "skin"},
-                "1003": {"disease": "acral melanoma", "organ": "skin"},
-            }
-        },
+    assert frame["sample_id"].tolist() == [1001]
+    params = seen[-1]
+    assert params["journal"] == ["Nature"]
+    assert params["disease"] == ["melanoma"]
+    assert params["year"] == ["2023"]
+    assert params["year_from"] == ["2020"]
+    assert params["year_to"] == ["2024"]
+    assert params["publication_doi"] == ["10.1/x"]
+    assert params["q"] == ["x"]
+
+
+@responses.activate
+def test_get_samples_forwards_publication_filter_parameters():
+    client = _client()
+
+    def callback(request):
+        query = parse_qs(urlparse(request.url).query)
+        assert query["journal"] == ["Nature", "Cell"]
+        assert query["year"] == ["2023"]
+        assert query["year_from"] == ["2020"]
+        assert query["year_to"] == ["2024"]
+        assert query["publication_doi"] == ["10.1/x"]
+        assert query["page"] == ["2"]
+        assert query["page_size"] == ["10"]
+        return 200, {}, json.dumps({"samples": [{"sample_id": 1001}], "has_more": False})
+
+    responses.add_callback(responses.GET, f"{BASE}/samples/api/search", callback=callback)
+    result = client.get_samples(
+        page=2,
+        page_size=10,
+        journal=["Nature", "Cell"],
+        publication_year=2023,
+        year_from=2020,
+        year_to=2024,
+        publication_doi="10.1/x",
     )
-    frame = client.search_samples(journal="Missing Journal")
-    assert frame.empty
-    frame = client.search_samples(disease="melanoma", journal="Nature")
-    assert frame["sample_id"].tolist() == ["1001"]
-    frame = client.search_samples(journal="Nature Medicine")
-    assert frame["sample_id"].tolist() == ["1003"]
+    assert result["samples"] == [{"sample_id": 1001}]
 
 
 @responses.activate
