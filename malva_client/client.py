@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import re
 import struct
 import tarfile
 import tempfile
@@ -68,6 +69,13 @@ _ENDPOINT_PATHS = {
     "sample_details": ("/api/samples/{sample_uuid}", "/samples/api/sample/{sample_uuid}"),
     "sample_metadata": ("/api/samples/metadata", "/api/sample-metadata"),
     "studies": ("/api/metadata/studies", "/samples/api/studies"),
+    "publications": ("/api/metadata/publications", "/api/metadata/publications"),
+    "publications_search": (
+        "/api/metadata/publications/search",
+        "/api/metadata/publications/search",
+    ),
+    "study_columns": ("/api/metadata/study-columns", "/api/metadata/study-columns"),
+    "metadata_datasets": ("/api/metadata/datasets", "/api/metadata/datasets"),
     "overview": ("/api/metadata/overview", "/samples/api/overview"),
     "available_filters": ("/api/metadata/available-filters", "/samples/api/filters"),
     "filter_values": (
@@ -140,6 +148,108 @@ _ENDPOINT_PATHS = {
 }
 
 _ENDPOINT_STYLES = {"auto", "canonical", "legacy"}
+
+_STUDY_FILTER_ALIASES = {
+    "journal": "journal",
+    "study_journal": "journal",
+    "year": "year",
+    "publication_year": "year",
+    "study_publication_year": "year",
+    "study_title": "title",
+    "study_accession": "id",
+    "doi": "doi",
+    "publication_doi": "doi",
+}
+
+
+def _text_values(value: Any) -> List[str]:
+    if isinstance(value, (list, tuple)):
+        return [str(item) for item in value if item not in (None, "")]
+    if value in (None, ""):
+        return []
+    return [str(value)]
+
+
+def _normalise_year_value(value: Any) -> Any:
+    if value in (None, ""):
+        return value
+    try:
+        numeric = float(str(value))
+    except (TypeError, ValueError):
+        return value
+    return int(numeric) if numeric.is_integer() else value
+
+
+def _normalise_doi(value: Any) -> str:
+    text = str(value or "").strip().lower()
+    for prefix in (
+        "https://doi.org/",
+        "http://doi.org/",
+        "https://dx.doi.org/",
+        "http://dx.doi.org/",
+        "doi:",
+    ):
+        if text.startswith(prefix):
+            return text[len(prefix) :].strip()
+    return text
+
+
+def _doi_matches(value: Any, needle: Any) -> bool:
+    if not needle:
+        return True
+    wanted = _normalise_doi(needle)
+    if not wanted:
+        return True
+    raw_values = value if isinstance(value, (list, tuple)) else re.split(r"[;,]", str(value or ""))
+    for raw in raw_values:
+        candidate = _normalise_doi(raw)
+        if candidate and (wanted == candidate or wanted in candidate or candidate in wanted):
+            return True
+    return False
+
+
+def _publication_text(row: Dict[str, Any], keys: Iterable[str]) -> str:
+    return " ".join(part for key in keys for part in _text_values(row.get(key))).lower()
+
+
+def _sample_row_matches_filters(row: Dict[str, Any], filters: Dict[str, Any]) -> bool:
+    synonyms = {
+        "disease": ("disease", "disease_ontology_labels", "specimen_from_organism.diseases"),
+        "organ": ("organ", "organ_ontology_label", "specimen_from_organism.organ"),
+        "tissue": ("tissue", "material_source_raw", "specimen_from_organism.organ_part"),
+        "study": (
+            "project_short_name",
+            "study_title",
+            "study_key",
+            "study_accession",
+            "project_title",
+            "geo_accession",
+        ),
+        "sex": ("sex",),
+        "species": ("organism", "species", "genus_species"),
+        "laboratory": ("laboratory", "lab", "institution"),
+        "development_stage": ("development_stage",),
+    }
+    for key, raw_value in filters.items():
+        if raw_value in (None, "", []):
+            continue
+        values = raw_value if isinstance(raw_value, (list, tuple)) else [raw_value]
+        terms = [str(value).strip().lower() for value in values if str(value).strip()]
+        if not terms:
+            continue
+        row_values = [
+            candidate.lower()
+            for field in synonyms.get(key, (key,))
+            for candidate in _text_values(row.get(field))
+        ]
+        for term in terms:
+            if key == "sex":
+                if not any(term == value for value in row_values):
+                    return False
+            elif not any(term in value for value in row_values):
+                return False
+    return True
+
 
 # Result grouping axes understood by the server. `None` means "omit the field"
 # and keeps the historical (sample, cell_type) payload byte-identical.
@@ -3132,10 +3242,16 @@ class MalvaClient:
         study: List[str] = None,
         disease: List[str] = None,
         provider: Optional[str] = None,
+        journal: Optional[Union[str, List[str]]] = None,
+        year: Optional[int] = None,
+        publication_year: Optional[int] = None,
+        year_from: Optional[int] = None,
+        year_to: Optional[int] = None,
+        publication_doi: Optional[str] = None,
         **kwargs,
     ) -> pd.DataFrame:
         """
-        Search samples and return as a DataFrame
+        Search samples and return as a DataFrame.
 
         Args:
             query: Text search query
@@ -3145,6 +3261,12 @@ class MalvaClient:
             disease: List of diseases to filter by
             provider: Federation provider id. Defaults to the client-level
                 provider; an explicit value wins.
+            journal: Study journal filter (exact, case-insensitive, e.g. 'Nature')
+            year: Publication year filter (alias: publication_year)
+            publication_year: Publication year filter
+            year_from: Earliest publication year
+            year_to: Latest publication year
+            publication_doi: Study publication DOI filter
             **kwargs: Additional filters
 
         Returns:
@@ -3162,6 +3284,35 @@ class MalvaClient:
 
         # Add any additional filters
         filters.update(kwargs)
+
+        pub_year = publication_year if publication_year is not None else year
+        if any(
+            value is not None for value in (journal, pub_year, year_from, year_to, publication_doi)
+        ):
+            frame = self.get_publication_samples(
+                journal=journal,
+                year=pub_year,
+                year_from=year_from,
+                year_to=year_to,
+                doi=publication_doi,
+                include_metadata=True,
+                provider=provider,
+            )
+            if frame.empty:
+                return frame
+            mask = [_sample_row_matches_filters(row, filters) for row in frame.to_dict("records")]
+            frame = frame.loc[mask].reset_index(drop=True)
+            if query and query.strip():
+                terms = [term for term in re.split(r"\s+", query.lower()) if term]
+                if terms:
+                    keep = []
+                    for row in frame.to_dict("records"):
+                        haystack = " ".join(
+                            part for value in row.values() for part in _text_values(value)
+                        ).lower()
+                        keep.append(all(term in haystack for term in terms))
+                    frame = frame.loc[keep].reset_index(drop=True)
+            return frame
 
         # Get all pages
         all_samples = []
@@ -3189,7 +3340,16 @@ class MalvaClient:
 
         return pd.DataFrame(all_samples)
 
-    def get_studies(self, provider: Optional[str] = None) -> pd.DataFrame:
+    def get_studies(
+        self,
+        provider: Optional[str] = None,
+        journal: Optional[str] = None,
+        year: Optional[int] = None,
+        year_from: Optional[int] = None,
+        year_to: Optional[int] = None,
+        publication_doi: Optional[str] = None,
+        include_publications: bool = False,
+    ) -> pd.DataFrame:
         """
         Get all studies with summary information.
 
@@ -3203,6 +3363,13 @@ class MalvaClient:
         Args:
             provider: Federation provider id. Defaults to the client-level
                 provider; an explicit value wins.
+            journal: Optional exact, case-insensitive study journal filter.
+            year: Optional publication year filter.
+            year_from: Optional earliest publication year.
+            year_to: Optional latest publication year.
+            publication_doi: Optional publication DOI filter.
+            include_publications: Attach journal/year/doi from the study
+                publication catalog even when no publication filter is given.
 
         Returns:
             DataFrame containing study information
@@ -3210,18 +3377,343 @@ class MalvaClient:
         params = self._provider_params(provider)
         response = self._request("GET", self._endpoint("studies"), params=params or None)
         studies = response.get("studies", [])
-        if studies:
-            return pd.DataFrame(studies)
+        frame = pd.DataFrame(studies)
+        if frame.empty:
+            hierarchy_rows = self._studies_from_hierarchy(provider=provider)
+            if hierarchy_rows:
+                logger.warning(
+                    "Study summary endpoint returned no studies; using the dataset "
+                    "hierarchy fallback (%d studies).",
+                    len(hierarchy_rows),
+                )
+                frame = pd.DataFrame(hierarchy_rows)
+            else:
+                return pd.DataFrame(studies)
 
-        hierarchy_rows = self._studies_from_hierarchy(provider=provider)
-        if hierarchy_rows:
-            logger.warning(
-                "Study summary endpoint returned no studies; using the dataset "
-                "hierarchy fallback (%d studies).",
-                len(hierarchy_rows),
+        has_publication_filter = any(
+            value is not None for value in (journal, year, year_from, year_to, publication_doi)
+        )
+        if include_publications or has_publication_filter:
+            publications = self.get_publications(
+                journal=journal,
+                year=year,
+                year_from=year_from,
+                year_to=year_to,
+                doi=publication_doi,
+                compact=False,
+                provider=provider,
             )
-            return pd.DataFrame(hierarchy_rows)
-        return pd.DataFrame(studies)
+            by_key: Dict[str, Dict[str, Any]] = {}
+            by_title: Dict[str, Dict[str, Any]] = {}
+            for pub in publications.to_dict("records"):
+                key = str(pub.get("study_key") or "").strip().lower()
+                title = str(pub.get("study_title") or pub.get("title") or "").strip().lower()
+                if key:
+                    by_key.setdefault(key, pub)
+                if title:
+                    by_title.setdefault(title, pub)
+            merged_rows: List[Dict[str, Any]] = []
+            for row in frame.to_dict("records"):
+                name = str(row.get("study_name") or row.get("name") or "").strip().lower()
+                title = str(row.get("study_title") or "").strip().lower()
+                pub = by_key.get(name) or by_title.get(title)
+                if pub is None and has_publication_filter:
+                    continue
+                if pub is not None:
+                    row["journal"] = pub.get("journal")
+                    row["year"] = pub.get("year")
+                    row["doi"] = pub.get("doi")
+                merged_rows.append(row)
+            frame = pd.DataFrame(merged_rows)
+        return frame
+
+    def get_study_columns(self, provider: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Definitions of study-level metadata columns (title, accession, journal, year)."""
+        response = self._request(
+            "GET",
+            self._endpoint("study_columns"),
+            params=self._provider_params(provider) or None,
+        )
+        if isinstance(response, dict):
+            columns = response.get("columns", [])
+            return columns if isinstance(columns, list) else []
+        return response if isinstance(response, list) else []
+
+    def get_publications(
+        self,
+        journal: Optional[Union[str, List[str]]] = None,
+        year: Optional[int] = None,
+        year_from: Optional[int] = None,
+        year_to: Optional[int] = None,
+        query: Optional[str] = None,
+        author: Optional[str] = None,
+        doi: Optional[str] = None,
+        limit: int = 5000,
+        compact: bool = False,
+        provider: Optional[str] = None,
+    ) -> pd.DataFrame:
+        """
+        List study-level publication records with journal/year/DOI and facets.
+
+        Args:
+            journal: Journal name (str or list; exact, case-insensitive).
+            year: Exact publication year (alias for year_from/year_to).
+            year_from: Earliest publication year.
+            year_to: Latest publication year.
+            query: Optional local free-text filter over title/journal/DOI/authors.
+            author: Optional local author substring filter (includes authors).
+            doi: Optional DOI filter.
+            limit: Maximum number of publication rows to request/return.
+            compact: Request identity fields only (no authors/abstract).
+            provider: Federation provider id. Defaults to the client-level
+                provider; an explicit value wins.
+
+        Returns:
+            DataFrame of publication rows. ``df.attrs["facets"]`` carries the
+            server year/journal facets and ``df.attrs["total_count"]`` the total.
+        """
+        params: Dict[str, Any] = {
+            "limit": int(limit),
+            "compact": "true" if compact else "false",
+        }
+        if journal:
+            params["journal"] = list(journal) if isinstance(journal, (list, tuple)) else [journal]
+        if year is not None:
+            params["year_from"] = int(year)
+            params["year_to"] = int(year)
+        else:
+            if year_from is not None:
+                params["year_from"] = int(year_from)
+            if year_to is not None:
+                params["year_to"] = int(year_to)
+        params.update(self._provider_params(provider))
+        response = self._request("GET", self._endpoint("publications"), params=params or None)
+        rows = response.get("publications", []) if isinstance(response, dict) else []
+        rows = [row for row in rows if isinstance(row, dict)]
+        local_filter = bool(query or author or doi)
+        if journal:
+            wanted_journals = {
+                str(item).strip().lower()
+                for item in (journal if isinstance(journal, (list, tuple)) else [journal])
+                if str(item).strip()
+            }
+            rows = [
+                row
+                for row in rows
+                if str(row.get("journal") or "").strip().lower() in wanted_journals
+            ]
+        if query and query.strip():
+            terms = [term for term in re.split(r"\s+", query.lower()) if term]
+            rows = [
+                row
+                for row in rows
+                if all(
+                    term
+                    in _publication_text(
+                        row,
+                        (
+                            "study_key",
+                            "study_title",
+                            "title",
+                            "journal",
+                            "year",
+                            "doi",
+                            "authors",
+                            "abstract",
+                        ),
+                    )
+                    for term in terms
+                )
+            ]
+        if author and author.strip():
+            needle = author.strip().lower()
+            rows = [
+                row for row in rows if needle in " ".join(_text_values(row.get("authors"))).lower()
+            ]
+        if doi and str(doi).strip():
+            rows = [row for row in rows if _doi_matches(row.get("doi"), doi)]
+        frame = pd.DataFrame(rows)
+        frame.attrs["facets"] = response.get("facets", {}) if isinstance(response, dict) else {}
+        if local_filter:
+            frame.attrs["total_count"] = len(frame)
+        else:
+            frame.attrs["total_count"] = (
+                response.get("total_count", len(frame))
+                if isinstance(response, dict)
+                else len(frame)
+            )
+        frame.attrs["query_time_ms"] = (
+            response.get("query_time_ms") if isinstance(response, dict) else None
+        )
+        return frame
+
+    def search_publications(
+        self,
+        query: str = "",
+        limit: int = 20,
+        offset: int = 0,
+        provider: Optional[str] = None,
+    ) -> pd.DataFrame:
+        """Search the publication index by free text (title/authors/abstract/DOI)."""
+        response = self._request(
+            "POST",
+            self._endpoint("publications_search"),
+            params=self._provider_params(provider) or None,
+            json={"q": query, "limit": int(limit), "offset": int(offset)},
+        )
+        rows = response.get("publications", []) if isinstance(response, dict) else []
+        rows = [row for row in rows if isinstance(row, dict)]
+        frame = pd.DataFrame(rows)
+        if isinstance(response, dict):
+            frame.attrs["total"] = response.get("total", len(frame))
+            frame.attrs["engine"] = response.get("engine")
+            frame.attrs["query_variants"] = response.get("query_variants", [])
+        return frame
+
+    def get_study_catalog(
+        self,
+        query: Optional[str] = None,
+        journal: Optional[str] = None,
+        year: Optional[int] = None,
+        year_from: Optional[int] = None,
+        year_to: Optional[int] = None,
+        organ: Optional[str] = None,
+        disease: Optional[str] = None,
+        organism: Optional[str] = None,
+        provider: Optional[str] = None,
+    ) -> pd.DataFrame:
+        """
+        Browse the study/dataset catalog with publication metadata and sample IDs.
+
+        Each row has ``id`` (dataset/study key), ``title``, ``journal``,
+        ``year``, ``doi``, ``cells``, ``organisms``, ``organs``, ``diseases``
+        and ``samples`` (list of sample IDs). Use :meth:`get_publication_samples`
+        for a flat sample-level DataFrame and :meth:`get_datasets` for search
+        database indexes.
+        """
+        response = self._request(
+            "GET",
+            self._endpoint("metadata_datasets"),
+            params=self._provider_params(provider) or None,
+        )
+        rows = response.get("datasets", []) if isinstance(response, dict) else response
+        datasets = [dict(row) for row in (rows or []) if isinstance(row, dict)]
+        for dataset in datasets:
+            if "year" in dataset:
+                dataset["year"] = _normalise_year_value(dataset.get("year"))
+        needle = (query or "").strip().lower()
+        terms = [term for term in re.split(r"\s+", needle) if term]
+        filtered: List[Dict[str, Any]] = []
+        for row in datasets:
+            if terms:
+                haystack = _publication_text(
+                    row,
+                    ("id", "title", "journal", "year", "doi", "organisms", "organs", "diseases"),
+                )
+                if not all(term in haystack for term in terms):
+                    continue
+            if (
+                journal
+                and str(row.get("journal") or "").strip().lower() != str(journal).strip().lower()
+            ):
+                continue
+            if any(value is not None for value in (year, year_from, year_to)):
+                try:
+                    raw_year = row.get("year")
+                    row_year = int(float(str(raw_year))) if raw_year not in (None, "") else None
+                except (TypeError, ValueError):
+                    row_year = None
+                if row_year is None:
+                    continue
+                if year is not None and row_year != int(year):
+                    continue
+                if year_from is not None and row_year < int(year_from):
+                    continue
+                if year_to is not None and row_year > int(year_to):
+                    continue
+            failed = False
+            for field, term in (("organs", organ), ("diseases", disease), ("organisms", organism)):
+                if term and str(term).strip():
+                    values = [item.lower() for item in _text_values(row.get(field))]
+                    if not any(str(term).strip().lower() in item for item in values):
+                        failed = True
+                        break
+            if failed:
+                continue
+            filtered.append(row)
+        frame = pd.DataFrame(filtered)
+        frame.attrs["total_count"] = len(filtered)
+        return frame
+
+    def get_publication_samples(
+        self,
+        study_key: Optional[str] = None,
+        journal: Optional[str] = None,
+        year: Optional[int] = None,
+        year_from: Optional[int] = None,
+        year_to: Optional[int] = None,
+        doi: Optional[str] = None,
+        include_metadata: bool = True,
+        provider: Optional[str] = None,
+    ) -> pd.DataFrame:
+        """
+        Return a flat sample-level DataFrame for matching publications/studies.
+
+        Resolves sample IDs from the study catalog (by study_key/dataset id,
+        journal, year range, or DOI) and optionally joins sample metadata.
+        """
+        catalog = self.get_study_catalog(
+            journal=journal,
+            year=year,
+            year_from=year_from,
+            year_to=year_to,
+            provider=provider,
+        )
+        records: List[Dict[str, Any]] = []
+        study_key_norm = str(study_key).strip().lower() if study_key else None
+        for row in catalog.to_dict("records"):
+            dataset_id = str(row.get("id") or "")
+            if study_key_norm and study_key_norm not in {
+                dataset_id.strip().lower(),
+                str(row.get("title") or "").strip().lower(),
+            }:
+                continue
+            if doi and not _doi_matches(row.get("doi"), doi):
+                continue
+            for sample_id in row.get("samples") or []:
+                records.append(
+                    {
+                        "sample_id": sample_id,
+                        "dataset_id": dataset_id,
+                        "study_key": dataset_id,
+                        "study_title": row.get("title"),
+                        "journal": row.get("journal"),
+                        "year": row.get("year"),
+                        "doi": row.get("doi"),
+                    }
+                )
+        frame = pd.DataFrame(records)
+        if include_metadata and not frame.empty:
+            raw_ids = []
+            for sample_id in frame["sample_id"].tolist():
+                text = str(sample_id)
+                raw_ids.append(int(text) if text.isdigit() else text)
+            metadata = self.get_sample_metadata(raw_ids, provider=provider)
+            meta_rows: List[Dict[str, Any]] = []
+            for sample_id in frame["sample_id"].tolist():
+                text = str(sample_id)
+                key_int = int(text) if text.isdigit() else text
+                meta = metadata.get(key_int)
+                if meta is None:
+                    meta = metadata.get(text, {})
+                meta_rows.append(meta if isinstance(meta, dict) else {})
+            if meta_rows and any(meta_rows):
+                for column in sorted({key for row in meta_rows for key in row}):
+                    if column in frame.columns:
+                        continue
+                    frame[column] = [row.get(column) for row in meta_rows]
+        frame.attrs["total_samples"] = len(frame)
+        return frame
 
     def _studies_from_hierarchy(self, provider: Optional[str] = None) -> List[Dict[str, Any]]:
         """Flatten dataset → study entries from the hierarchy endpoint."""
@@ -4771,10 +5263,16 @@ class MalvaClient:
         provider: Optional[str] = None,
     ) -> List[str]:
         """
-        Get unique values for a filter column, with optional search.
+        Get unique values for a sample or study publication filter column.
+
+        Study publication columns (``journal``/``study_journal``,
+        ``year``/``publication_year``/``study_publication_year``,
+        ``study_title``, ``study_accession``, ``doi``/``publication_doi``) are
+        served from the study catalog so they include journals and years even
+        though they are not sample-record columns.
 
         Args:
-            column: Filter column name (e.g., 'organ', 'species')
+            column: Filter column name (e.g., 'organ', 'species', 'journal')
             search: Optional text to filter values by
             limit: Maximum number of values to return
             provider: Federation provider id. Defaults to the client-level
@@ -4783,6 +5281,36 @@ class MalvaClient:
         Returns:
             List of unique values for the column
         """
+        column_norm = str(column or "").strip().lower()
+        if column_norm in _STUDY_FILTER_ALIASES:
+            field = _STUDY_FILTER_ALIASES[column_norm]
+            catalog = self.get_study_catalog(provider=provider)
+            counts: Dict[str, int] = {}
+            needle = (search or "").strip().lower()
+            for row in catalog.to_dict("records"):
+                if field == "journal":
+                    values = _text_values(row.get("journal"))
+                elif field == "year":
+                    values = _text_values(row.get("year"))
+                elif field == "title":
+                    values = _text_values(row.get("title"))
+                elif field == "id":
+                    values = _text_values(row.get("id"))
+                else:
+                    values = _text_values(row.get("doi"))
+                weight = len(row.get("samples") or []) or 1
+                for value in values:
+                    if needle and needle not in value.lower():
+                        continue
+                    counts[value] = counts.get(value, 0) + weight
+            if field == "year":
+                ordered = sorted(
+                    counts.items(),
+                    key=lambda kv: (0, -int(kv[0]), "") if kv[0].isdigit() else (1, 0, kv[0]),
+                )
+            else:
+                ordered = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].lower()))
+            return [value for value, _count in ordered[: max(1, int(limit))]]
         params = {"limit": limit}
         params.update(self._provider_params(provider))
         if search:
