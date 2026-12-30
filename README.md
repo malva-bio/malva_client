@@ -85,6 +85,34 @@ print(all_cells.head())
 # all_cells = client.get_cells_by_metadata(include_all_database_cells=True)
 ```
 
+### Publications and study metadata
+
+Journal, year, DOI, author and abstract are study-level publication fields.
+Use the publication and study-catalog methods rather than treating `journal`
+as a sample filter column:
+
+```python
+# List publication records and facets for one journal
+nature = client.get_publications(journal="Nature", year_from=2020)
+print(nature[["study_key", "study_title", "journal", "year", "doi", "n_samples"]])
+print(nature.attrs["facets"]["journals"][:5])
+
+# Free-text publication search (title/authors/abstract/DOI)
+hits = client.search_publications("placenta")
+
+# List samples belonging to publications, optionally with sample metadata
+samples = client.get_publication_samples(journal="Nature", include_metadata=True)
+print(samples[["sample_id", "study_key", "journal", "year", "doi"]].head())
+
+# Metadata values for study publication columns
+print(client.get_filter_values("journal"))
+print(client.get_filter_values("study_publication_year"))
+
+# Sample/study search also accepts publication filters
+client.search_samples(journal="Nature", disease="melanoma")
+client.get_studies(journal="Nature")
+```
+
 ### Working with Results
 
 ```python

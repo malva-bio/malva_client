@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-12-30
+### Added
+- Publication and study-catalog API methods: `get_publications()` lists
+  study-level publication records/journals/years/DOIs with facets,
+  `search_publications()` searches the publication index by free text,
+  `get_study_columns()` returns study-level filter column definitions,
+  `get_study_catalog()` browses the dataset/study catalog with publication
+  metadata and sample IDs, and `get_publication_samples()` resolves a flat
+  sample-level DataFrame (optionally joined to sample metadata) for matching
+  publications by `study_key`, `journal`, `year`/`year_from`/`year_to`, or DOI.
+- Study publication filters in sample/study discovery:
+  `search_samples()` accepts `journal`, `year`/`publication_year`,
+  `year_from`/`year_to`, and `publication_doi`; `get_studies()` accepts the
+  same filters and can attach `journal`/`year`/`doi` columns with
+  `include_publications=True`.
+- `get_filter_values()` supports study publication columns (`journal`/
+  `study_journal`, `year`/`study_publication_year`, `study_title`,
+  `study_accession`, `doi`) via the study catalog, returning real journal and
+  year values (which are not sample-record fields on the metadata service).
+- Endpoints use canonical metadata paths (`/api/metadata/publications`,
+  `/api/metadata/publications/search`, `/api/metadata/study-columns`,
+  `/api/metadata/datasets`) in both canonical and legacy endpoint styles, so
+  existing client endpoint-style selection and provider scoping continue to
+  work.
+
 ## [0.10.0] - 2026-12-24
 ### Added
 - Leiden grouping support in search results: `SearchResult.grouping` reports
