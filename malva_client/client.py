@@ -3476,15 +3476,31 @@ class MalvaClient:
         filter_snapshot: Optional[Dict[str, Any]] = None,
         filter_definition: Optional[Dict[str, Any]] = None,
         use_search_cells: bool = False,
+        journal: Optional[str] = None,
+        year: Optional[int] = None,
+        year_from: Optional[int] = None,
+        year_to: Optional[int] = None,
+        publication_doi: Optional[str] = None,
+        study_key: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Create a persistent Malva group in Analysis.
 
-        Provide either explicit ``cells`` (``[{cell_id, sample_id}]``) or
-        equal-length ``cell_ids``/``sample_ids``; for a search job, pass
-        ``search_job_id`` and optionally ``use_search_cells=True``. Filter-based
-        groups can pass ``filter_sample_ids`` plus ``filter_snapshot`` and/or
-        ``filter_definition``. Returns the server response (including ``group``
-        and ``url`` when available).
+        Simple selection forms:
+        - Publication filters (``journal``, ``year``/``year_from``/``year_to``,
+          ``publication_doi``, ``study_key``): resolves matching samples from
+          the study catalog and creates an Explorer-style metacell group.
+        - ``sample_ids`` only (without ``cell_ids``): saves those samples as a
+          metacell group (``filter_sample_ids``); no cell IDs needed.
+
+        Other forms:
+        - explicit ``cells`` (``[{cell_id, sample_id}]``) or equal-length
+          ``cell_ids``/``sample_ids`` for a cell-list group;
+        - ``search_job_id`` (optionally ``use_search_cells=True`` and/or
+          ``filter_sample_ids``) for search-matched cells;
+        - ``filter_sample_ids`` plus ``filter_snapshot``/``filter_definition``.
+
+        Returns the server response (including ``group`` and ``url`` when
+        available).
         """
         if not name or not str(name).strip():
             raise ValueError("name is required")
@@ -3501,15 +3517,71 @@ class MalvaClient:
         ):
             if value is not None:
                 payload[key] = value
-        if cells is not None:
+        publication_selectors = any(
+            value is not None
+            for value in (journal, year, year_from, year_to, publication_doi, study_key)
+        )
+        if publication_selectors:
+            if any(value is not None for value in (cells, cell_ids, sample_ids, filter_sample_ids)):
+                raise ValueError(
+                    "Use either publication filters or explicit cells/sample IDs, not both"
+                )
+            pub_frame = self.get_publication_samples(
+                study_key=study_key,
+                journal=journal,
+                year=year,
+                year_from=year_from,
+                year_to=year_to,
+                doi=publication_doi,
+                include_metadata=False,
+            )
+            if pub_frame.empty:
+                raise ValueError("No samples matched the requested publication filters")
+            resolved_samples: List[int] = []
+            for value in pub_frame["sample_id"].tolist():
+                text = str(value)
+                if text.lstrip("-").isdigit():
+                    resolved_samples.append(int(text))
+            if not resolved_samples:
+                raise ValueError("No numeric sample IDs matched the publication filters")
+            payload["filter_sample_ids"] = list(dict.fromkeys(resolved_samples))
+            if "source" not in payload:
+                payload["source"] = f"publication_journal:{journal}" if journal else "publications"
+            snapshot = payload.get("filter_snapshot")
+            if snapshot is None:
+                snapshot = {"n_samples": len(payload["filter_sample_ids"])}
+                for key, value in (
+                    ("journal", journal),
+                    ("year", year),
+                    ("year_from", year_from),
+                    ("year_to", year_to),
+                    ("doi", publication_doi),
+                    ("study_key", study_key),
+                ):
+                    if value is not None and str(value).strip():
+                        snapshot[key] = value
+                payload["filter_snapshot"] = snapshot
+        elif cells is not None:
+            if cell_ids is not None or sample_ids is not None:
+                raise ValueError("Provide either cells or cell_ids/sample_ids, not both")
             payload["cells"] = cells
-        elif cell_ids is not None or sample_ids is not None:
-            if cell_ids is None or sample_ids is None:
+        elif cell_ids is not None:
+            if sample_ids is None:
                 raise ValueError("cell_ids and sample_ids must be provided together")
             if len(cell_ids) != len(sample_ids):
                 raise ValueError("cell_ids and sample_ids must have the same length")
             payload["cell_ids"] = cell_ids
             payload["sample_ids"] = sample_ids
+        elif sample_ids is not None:
+            if not sample_ids:
+                raise ValueError("sample_ids must be a non-empty list")
+            if "filter_sample_ids" in payload:
+                merged = list(dict.fromkeys(list(payload["filter_sample_ids"]) + list(sample_ids)))
+                payload["filter_sample_ids"] = merged
+            else:
+                payload["filter_sample_ids"] = list(sample_ids)
+            if "source" not in payload:
+                payload["source"] = "samples"
         if use_search_cells:
             if not search_job_id:
                 raise ValueError("search_job_id is required when use_search_cells=True")

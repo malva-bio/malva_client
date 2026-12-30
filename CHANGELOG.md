@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0] - 2026-12-30
+### Changed
+- `create_group()` no longer requires cell IDs when saving a sample selection:
+  passing `sample_ids` alone now sends `filter_sample_ids` to create an
+  Explorer-style metacell group.
+- `create_group()` accepts publication filters (`journal`, `year`, `year_from`,
+  `year_to`, `publication_doi`, `study_key`); it resolves matching samples from
+  the study catalog and creates the group in one call.
+- `cells` and `cell_ids`/`sample_ids` remain supported for explicit cell-list
+  groups; conflicting selection forms raise `ValueError`.
+
 ## [0.12.0] - 2026-12-30
 ### Added
 - Persistent analysis group methods: `get_groups()`, `create_group()`,

@@ -3,6 +3,7 @@
 import json
 from unittest.mock import patch
 
+import pytest
 import responses
 
 from malva_client.client import MalvaClient
@@ -104,6 +105,80 @@ def test_create_group_validation():
         except ValueError:
             continue
         raise AssertionError(f"expected ValueError for {kwargs}")
+
+
+@responses.activate
+def test_create_group_from_sample_ids_only():
+    client = _client()
+
+    def callback(request):
+        body = json.loads(request.body)
+        assert body == {
+            "name": "Selected samples",
+            "source": "samples",
+            "filter_sample_ids": [1001, 1002],
+        }
+        return 200, {}, json.dumps({"group": {"id": "g-samples"}})
+
+    responses.add_callback(responses.POST, f"{BASE}/api/groups", callback=callback)
+    response = client.create_group("Selected samples", sample_ids=[1001, 1002])
+    assert response["group"]["id"] == "g-samples"
+
+
+@responses.activate
+def test_create_group_from_publication_filters():
+    client = _client()
+    responses.add(
+        responses.GET,
+        f"{BASE}/api/metadata/datasets",
+        json={
+            "available": True,
+            "datasets": [
+                {
+                    "id": "SRP100",
+                    "title": "Nature study",
+                    "journal": "Nature",
+                    "year": 2023,
+                    "doi": "10.1038/x",
+                    "samples": ["1001", "1002"],
+                },
+                {
+                    "id": "SRP200",
+                    "title": "Cell study",
+                    "journal": "Cell",
+                    "year": 2022,
+                    "doi": "10.1016/y",
+                    "samples": ["1003"],
+                },
+            ],
+        },
+    )
+
+    def callback(request):
+        body = json.loads(request.body)
+        assert body["filter_sample_ids"] == [1001, 1002]
+        assert body["source"] == "publication_journal:Nature"
+        assert body["filter_snapshot"] == {
+            "n_samples": 2,
+            "journal": "Nature",
+        }
+        assert "cell_ids" not in body
+        return 200, {}, json.dumps({"group": {"id": "g-nature"}})
+
+    responses.add_callback(responses.POST, f"{BASE}/api/groups", callback=callback)
+    response = client.create_group("Nature samples", journal="Nature")
+    assert response["group"]["id"] == "g-nature"
+
+    with pytest.raises(ValueError, match="No samples matched"):
+        client.create_group("Missing", journal="Missing")
+
+
+@responses.activate
+def test_create_group_from_cells_disallows_sample_only_alias():
+    client = _client()
+    with pytest.raises(ValueError, match="provided together"):
+        # sample_ids alone is valid now, but cell_ids alone still fails.
+        client.create_group("Cells", cell_ids=[1, 2])
 
 
 @responses.activate
