@@ -1,6 +1,7 @@
 """Publication and study-catalog client methods."""
 
 import json
+from typing import Any
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
@@ -264,7 +265,7 @@ def test_filter_values_support_study_columns():
 @responses.activate
 def test_filter_values_normalise_float_years():
     client = _client()
-    datasets = [dict(row) for row in DATASETS]
+    datasets: list[dict[str, Any]] = [dict(row) for row in DATASETS]
     datasets[0]["year"] = 2023.0
     responses.add(
         responses.GET,
