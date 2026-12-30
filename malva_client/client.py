@@ -3680,6 +3680,11 @@ class MalvaClient:
                 continue
             if doi and not _doi_matches(row.get("doi"), doi):
                 continue
+            raw_year = row.get("year")
+            if raw_year is None or (isinstance(raw_year, float) and pd.isna(raw_year)):
+                normalized_year = None
+            else:
+                normalized_year = _normalise_year_value(raw_year)
             for sample_id in row.get("samples") or []:
                 records.append(
                     {
@@ -3688,7 +3693,7 @@ class MalvaClient:
                         "study_key": dataset_id,
                         "study_title": row.get("title"),
                         "journal": row.get("journal"),
-                        "year": row.get("year"),
+                        "year": normalized_year,
                         "doi": row.get("doi"),
                     }
                 )
@@ -5291,7 +5296,11 @@ class MalvaClient:
                 if field == "journal":
                     values = _text_values(row.get("journal"))
                 elif field == "year":
-                    values = _text_values(row.get("year"))
+                    raw_year = row.get("year")
+                    if raw_year is None or (isinstance(raw_year, float) and pd.isna(raw_year)):
+                        values = []
+                    else:
+                        values = _text_values(_normalise_year_value(raw_year))
                 elif field == "title":
                     values = _text_values(row.get("title"))
                 elif field == "id":

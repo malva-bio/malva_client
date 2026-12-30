@@ -262,6 +262,19 @@ def test_filter_values_support_study_columns():
 
 
 @responses.activate
+def test_filter_values_normalise_float_years():
+    client = _client()
+    datasets = [dict(row) for row in DATASETS]
+    datasets[0]["year"] = 2023.0
+    responses.add(
+        responses.GET,
+        f"{BASE}/api/metadata/datasets",
+        json={"available": True, "datasets": datasets},
+    )
+    assert client.get_filter_values("study_publication_year") == ["2024", "2023", "2022"]
+
+
+@responses.activate
 def test_search_samples_publication_filter():
     client = _client()
     responses.add(
