@@ -3787,15 +3787,31 @@
         <span class="n">filter_snapshot</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">filter_definition</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">use_search_cells</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">journal</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">year</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">year_from</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">year_to</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">publication_doi</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">study_key</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Create a persistent Malva group in Analysis.</span>
 
-<span class="sd">        Provide either explicit ``cells`` (``[{cell_id, sample_id}]``) or</span>
-<span class="sd">        equal-length ``cell_ids``/``sample_ids``; for a search job, pass</span>
-<span class="sd">        ``search_job_id`` and optionally ``use_search_cells=True``. Filter-based</span>
-<span class="sd">        groups can pass ``filter_sample_ids`` plus ``filter_snapshot`` and/or</span>
-<span class="sd">        ``filter_definition``. Returns the server response (including ``group``</span>
-<span class="sd">        and ``url`` when available).</span>
+<span class="sd">        Simple selection forms:</span>
+<span class="sd">        - Publication filters (``journal``, ``year``/``year_from``/``year_to``,</span>
+<span class="sd">          ``publication_doi``, ``study_key``): resolves matching samples from</span>
+<span class="sd">          the study catalog and creates an Explorer-style metacell group.</span>
+<span class="sd">        - ``sample_ids`` only (without ``cell_ids``): saves those samples as a</span>
+<span class="sd">          metacell group (``filter_sample_ids``); no cell IDs needed.</span>
+
+<span class="sd">        Other forms:</span>
+<span class="sd">        - explicit ``cells`` (``[{cell_id, sample_id}]``) or equal-length</span>
+<span class="sd">          ``cell_ids``/``sample_ids`` for a cell-list group;</span>
+<span class="sd">        - ``search_job_id`` (optionally ``use_search_cells=True`` and/or</span>
+<span class="sd">          ``filter_sample_ids``) for search-matched cells;</span>
+<span class="sd">        - ``filter_sample_ids`` plus ``filter_snapshot``/``filter_definition``.</span>
+
+<span class="sd">        Returns the server response (including ``group`` and ``url`` when</span>
+<span class="sd">        available).</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"name is required"</span><span class="p">)</span>
@@ -3812,15 +3828,71 @@
         <span class="p">):</span>
             <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">payload</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
-        <span class="k">if</span> <span class="n">cells</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">publication_selectors</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">(</span><span class="n">journal</span><span class="p">,</span> <span class="n">year</span><span class="p">,</span> <span class="n">year_from</span><span class="p">,</span> <span class="n">year_to</span><span class="p">,</span> <span class="n">publication_doi</span><span class="p">,</span> <span class="n">study_key</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">publication_selectors</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">cell_ids</span><span class="p">,</span> <span class="n">sample_ids</span><span class="p">,</span> <span class="n">filter_sample_ids</span><span class="p">)):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"Use either publication filters or explicit cells/sample IDs, not both"</span>
+                <span class="p">)</span>
+            <span class="n">pub_frame</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_publication_samples</span><span class="p">(</span>
+                <span class="n">study_key</span><span class="o">=</span><span class="n">study_key</span><span class="p">,</span>
+                <span class="n">journal</span><span class="o">=</span><span class="n">journal</span><span class="p">,</span>
+                <span class="n">year</span><span class="o">=</span><span class="n">year</span><span class="p">,</span>
+                <span class="n">year_from</span><span class="o">=</span><span class="n">year_from</span><span class="p">,</span>
+                <span class="n">year_to</span><span class="o">=</span><span class="n">year_to</span><span class="p">,</span>
+                <span class="n">doi</span><span class="o">=</span><span class="n">publication_doi</span><span class="p">,</span>
+                <span class="n">include_metadata</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">pub_frame</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"No samples matched the requested publication filters"</span><span class="p">)</span>
+            <span class="n">resolved_samples</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">pub_frame</span><span class="p">[</span><span class="s2">"sample_id"</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">():</span>
+                <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+                    <span class="n">resolved_samples</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">resolved_samples</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"No numeric sample IDs matched the publication filters"</span><span class="p">)</span>
+            <span class="n">payload</span><span class="p">[</span><span class="s2">"filter_sample_ids"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">resolved_samples</span><span class="p">))</span>
+            <span class="k">if</span> <span class="s2">"source"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">payload</span><span class="p">:</span>
+                <span class="n">payload</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"publication_journal:</span><span class="si">{</span><span class="n">journal</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">journal</span> <span class="k">else</span> <span class="s2">"publications"</span>
+            <span class="n">snapshot</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"filter_snapshot"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">snapshot</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">snapshot</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"n_samples"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">payload</span><span class="p">[</span><span class="s2">"filter_sample_ids"</span><span class="p">])}</span>
+                <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">(</span>
+                    <span class="p">(</span><span class="s2">"journal"</span><span class="p">,</span> <span class="n">journal</span><span class="p">),</span>
+                    <span class="p">(</span><span class="s2">"year"</span><span class="p">,</span> <span class="n">year</span><span class="p">),</span>
+                    <span class="p">(</span><span class="s2">"year_from"</span><span class="p">,</span> <span class="n">year_from</span><span class="p">),</span>
+                    <span class="p">(</span><span class="s2">"year_to"</span><span class="p">,</span> <span class="n">year_to</span><span class="p">),</span>
+                    <span class="p">(</span><span class="s2">"doi"</span><span class="p">,</span> <span class="n">publication_doi</span><span class="p">),</span>
+                    <span class="p">(</span><span class="s2">"study_key"</span><span class="p">,</span> <span class="n">study_key</span><span class="p">),</span>
+                <span class="p">):</span>
+                    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+                        <span class="n">snapshot</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+                <span class="n">payload</span><span class="p">[</span><span class="s2">"filter_snapshot"</span><span class="p">]</span> <span class="o">=</span> <span class="n">snapshot</span>
+        <span class="k">elif</span> <span class="n">cells</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">cell_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">sample_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Provide either cells or cell_ids/sample_ids, not both"</span><span class="p">)</span>
             <span class="n">payload</span><span class="p">[</span><span class="s2">"cells"</span><span class="p">]</span> <span class="o">=</span> <span class="n">cells</span>
-        <span class="k">elif</span> <span class="n">cell_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">sample_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">cell_ids</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">sample_ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="n">cell_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">sample_ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"cell_ids and sample_ids must be provided together"</span><span class="p">)</span>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">cell_ids</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">sample_ids</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"cell_ids and sample_ids must have the same length"</span><span class="p">)</span>
             <span class="n">payload</span><span class="p">[</span><span class="s2">"cell_ids"</span><span class="p">]</span> <span class="o">=</span> <span class="n">cell_ids</span>
             <span class="n">payload</span><span class="p">[</span><span class="s2">"sample_ids"</span><span class="p">]</span> <span class="o">=</span> <span class="n">sample_ids</span>
+        <span class="k">elif</span> <span class="n">sample_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">sample_ids</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"sample_ids must be a non-empty list"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="s2">"filter_sample_ids"</span> <span class="ow">in</span> <span class="n">payload</span><span class="p">:</span>
+                <span class="n">merged</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">payload</span><span class="p">[</span><span class="s2">"filter_sample_ids"</span><span class="p">])</span> <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="n">sample_ids</span><span class="p">)))</span>
+                <span class="n">payload</span><span class="p">[</span><span class="s2">"filter_sample_ids"</span><span class="p">]</span> <span class="o">=</span> <span class="n">merged</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">payload</span><span class="p">[</span><span class="s2">"filter_sample_ids"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">sample_ids</span><span class="p">)</span>
+            <span class="k">if</span> <span class="s2">"source"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">payload</span><span class="p">:</span>
+                <span class="n">payload</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"samples"</span>
         <span class="k">if</span> <span class="n">use_search_cells</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">search_job_id</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"search_job_id is required when use_search_cells=True"</span><span class="p">)</span>
@@ -6678,7 +6750,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=b7cb6ee7"></script>
+</div><script src="../../_static/documentation_options.js?v=d304bea3"></script>
     <script src="../../_static/doctools.js?v=9a2dae69"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
