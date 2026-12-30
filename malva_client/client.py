@@ -76,6 +76,9 @@ _ENDPOINT_PATHS = {
     ),
     "study_columns": ("/api/metadata/study-columns", "/api/metadata/study-columns"),
     "metadata_datasets": ("/api/metadata/datasets", "/api/metadata/datasets"),
+    "groups": ("/api/groups", "/api/groups"),
+    "group": ("/api/groups/{group_id}", "/api/groups/{group_id}"),
+    "group_cell_ids": ("/api/groups/{group_id}/cell-ids", "/api/groups/{group_id}/cell-ids"),
     "overview": ("/api/metadata/overview", "/samples/api/overview"),
     "available_filters": ("/api/metadata/available-filters", "/samples/api/filters"),
     "filter_values": (
@@ -3207,9 +3210,15 @@ class MalvaClient:
         filters: Dict[str, Any] = None,
         search_query: str = "",
         provider: Optional[str] = None,
+        journal: Optional[Union[str, List[str]]] = None,
+        year: Optional[int] = None,
+        publication_year: Optional[int] = None,
+        year_from: Optional[int] = None,
+        year_to: Optional[int] = None,
+        publication_doi: Optional[Union[str, List[str]]] = None,
     ) -> Dict[str, Any]:
         """
-        Retrieve samples with optional filtering
+        Retrieve samples with optional filtering.
 
         Args:
             page: Page number (1-based)
@@ -3218,19 +3227,41 @@ class MalvaClient:
             search_query: Text search query
             provider: Federation provider id. Defaults to the client-level
                 provider; an explicit value wins.
+            journal: Study journal filter (exact, case-insensitive)
+            year: Publication year filter
+            publication_year: Alias for year
+            year_from: Earliest publication year
+            year_to: Latest publication year
+            publication_doi: Study publication DOI filter
 
         Returns:
             Dictionary containing samples and pagination info
         """
-        params = {"page": page, "page_size": page_size, "q": search_query}
+        params: Dict[str, Any] = {"page": page, "page_size": page_size, "q": search_query}
         params.update(self._provider_params(provider))
 
-        if filters:
-            for key, value in filters.items():
-                if isinstance(value, list):
-                    params[key] = value
-                else:
-                    params[key] = [value] if value else []
+        combined_filters: Dict[str, Any] = dict(filters or {})
+        if journal:
+            combined_filters["journal"] = journal
+        pub_year = publication_year if publication_year is not None else year
+        if pub_year is not None:
+            combined_filters["year"] = pub_year
+        if year_from is not None:
+            combined_filters["year_from"] = year_from
+        if year_to is not None:
+            combined_filters["year_to"] = year_to
+        if publication_doi:
+            combined_filters["publication_doi"] = publication_doi
+
+        for key, value in combined_filters.items():
+            if isinstance(value, (list, tuple)):
+                params[key] = list(value)
+            elif value:
+                params[key] = [value]
+            elif value == 0:
+                params[key] = [value]
+            else:
+                params[key] = []
 
         return self._request("GET", self._endpoint("samples"), params=params)
 
@@ -3282,37 +3313,20 @@ class MalvaClient:
         if disease:
             filters["disease"] = disease
 
+        if journal:
+            filters["journal"] = journal
+        pub_year = publication_year if publication_year is not None else year
+        if pub_year is not None:
+            filters["year"] = pub_year
+        if year_from is not None:
+            filters["year_from"] = year_from
+        if year_to is not None:
+            filters["year_to"] = year_to
+        if publication_doi:
+            filters["publication_doi"] = publication_doi
+
         # Add any additional filters
         filters.update(kwargs)
-
-        pub_year = publication_year if publication_year is not None else year
-        if any(
-            value is not None for value in (journal, pub_year, year_from, year_to, publication_doi)
-        ):
-            frame = self.get_publication_samples(
-                journal=journal,
-                year=pub_year,
-                year_from=year_from,
-                year_to=year_to,
-                doi=publication_doi,
-                include_metadata=True,
-                provider=provider,
-            )
-            if frame.empty:
-                return frame
-            mask = [_sample_row_matches_filters(row, filters) for row in frame.to_dict("records")]
-            frame = frame.loc[mask].reset_index(drop=True)
-            if query and query.strip():
-                terms = [term for term in re.split(r"\s+", query.lower()) if term]
-                if terms:
-                    keep = []
-                    for row in frame.to_dict("records"):
-                        haystack = " ".join(
-                            part for value in row.values() for part in _text_values(value)
-                        ).lower()
-                        keep.append(all(term in haystack for term in terms))
-                    frame = frame.loc[keep].reset_index(drop=True)
-            return frame
 
         # Get all pages
         all_samples = []
@@ -3438,6 +3452,102 @@ class MalvaClient:
             columns = response.get("columns", [])
             return columns if isinstance(columns, list) else []
         return response if isinstance(response, list) else []
+
+    def get_groups(self) -> List[Dict[str, Any]]:
+        """List the current user's persistent analysis groups."""
+        response = self._request("GET", self._endpoint("groups"))
+        if isinstance(response, dict):
+            groups = response.get("groups", [])
+            return groups if isinstance(groups, list) else []
+        return response if isinstance(response, list) else []
+
+    def create_group(
+        self,
+        name: str,
+        description: Optional[str] = None,
+        color: Optional[str] = None,
+        source: Optional[str] = None,
+        search_job_id: Optional[str] = None,
+        dataset_id: Optional[str] = None,
+        cell_ids: Optional[List[int]] = None,
+        sample_ids: Optional[List[int]] = None,
+        cells: Optional[List[Dict[str, int]]] = None,
+        filter_sample_ids: Optional[List[int]] = None,
+        filter_snapshot: Optional[Dict[str, Any]] = None,
+        filter_definition: Optional[Dict[str, Any]] = None,
+        use_search_cells: bool = False,
+    ) -> Dict[str, Any]:
+        """Create a persistent Malva group in Analysis.
+
+        Provide either explicit ``cells`` (``[{cell_id, sample_id}]``) or
+        equal-length ``cell_ids``/``sample_ids``; for a search job, pass
+        ``search_job_id`` and optionally ``use_search_cells=True``. Filter-based
+        groups can pass ``filter_sample_ids`` plus ``filter_snapshot`` and/or
+        ``filter_definition``. Returns the server response (including ``group``
+        and ``url`` when available).
+        """
+        if not name or not str(name).strip():
+            raise ValueError("name is required")
+        payload: Dict[str, Any] = {"name": str(name).strip()}
+        for key, value in (
+            ("description", description),
+            ("color", color),
+            ("source", source),
+            ("search_job_id", search_job_id),
+            ("dataset_id", dataset_id),
+            ("filter_sample_ids", filter_sample_ids),
+            ("filter_snapshot", filter_snapshot),
+            ("filter_definition", filter_definition),
+        ):
+            if value is not None:
+                payload[key] = value
+        if cells is not None:
+            payload["cells"] = cells
+        elif cell_ids is not None or sample_ids is not None:
+            if cell_ids is None or sample_ids is None:
+                raise ValueError("cell_ids and sample_ids must be provided together")
+            if len(cell_ids) != len(sample_ids):
+                raise ValueError("cell_ids and sample_ids must have the same length")
+            payload["cell_ids"] = cell_ids
+            payload["sample_ids"] = sample_ids
+        if use_search_cells:
+            if not search_job_id:
+                raise ValueError("search_job_id is required when use_search_cells=True")
+            payload["use_search_cells"] = True
+        return self._request("POST", self._endpoint("groups"), json=payload)
+
+    def update_group(
+        self,
+        group_id: str,
+        name: Optional[str] = None,
+        description: Optional[str] = None,
+        color: Optional[str] = None,
+        filter_definition: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Update a persistent group's name, description, color, or filter definition."""
+        payload: Dict[str, Any] = {}
+        for key, value in (
+            ("name", name),
+            ("description", description),
+            ("color", color),
+            ("filter_definition", filter_definition),
+        ):
+            if value is not None:
+                payload[key] = value
+        if not payload:
+            raise ValueError("at least one field to update is required")
+        return self._request("PATCH", self._endpoint("group", group_id=group_id), json=payload)
+
+    def delete_group(self, group_id: str) -> bool:
+        """Delete a persistent group."""
+        response = self._request("DELETE", self._endpoint("group", group_id=group_id))
+        if isinstance(response, dict):
+            return bool(response.get("success", response.get("deleted", True)))
+        return True
+
+    def get_group_cell_ids(self, group_id: str) -> Dict[str, Any]:
+        """Get cell IDs and metacells stored for a persistent group."""
+        return self._request("GET", self._endpoint("group_cell_ids", group_id=group_id))
 
     def get_publications(
         self,

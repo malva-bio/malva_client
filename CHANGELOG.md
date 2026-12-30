@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-30
+### Added
+- Persistent analysis group methods: `get_groups()`, `create_group()`,
+  `update_group()`, `delete_group()`, and `get_group_cell_ids()` wrapping
+  `/api/groups` (explicit cells or search-job cells, filter groups, rename/
+  update, delete, and stored cell-ID/metacell lookup).
+- `get_samples()` accepts explicit `journal`, `year`/`publication_year`,
+  `year_from`, `year_to`, and `publication_doi` parameters alongside `filters`.
+### Changed
+- `search_samples()` now forwards publication filters (`journal`, `year`/
+  `publication_year`, `year_from`, `year_to`, `publication_doi`) directly to
+  the metadata `/samples/search` endpoint, matching the server-side structured
+  publication filters added in malva_server. The previous client-side study-
+  catalog join is no longer used for sample search; `get_publication_samples()`
+  remains available for explicit publication-to-sample resolution.
+
 ## [0.11.0] - 2026-12-30
 ### Added
 - Publication and study-catalog API methods: `get_publications()` lists

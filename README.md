@@ -109,8 +109,25 @@ print(client.get_filter_values("journal"))
 print(client.get_filter_values("study_publication_year"))
 
 # Sample/study search also accepts publication filters
+# (search_samples forwards them to the server-side /samples/search filters)
 client.search_samples(journal="Nature", disease="melanoma")
 client.get_studies(journal="Nature")
+
+# Persistent analysis groups
+groups = client.get_groups()
+created = client.create_group(
+    "Neurons",
+    cell_ids=[101, 102],
+    sample_ids=[7, 7],
+)
+plan = client.create_group(
+    "T cells from search",
+    search_job_id="job-id",
+    use_search_cells=True,
+)
+client.update_group(created["group"]["id"], name="Renamed")
+cell_ids = client.get_group_cell_ids(created["group"]["id"])
+client.delete_group(created["group"]["id"])
 ```
 
 ### Working with Results
